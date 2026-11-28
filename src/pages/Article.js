@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import getYouTubeId from 'get-youtube-id';
 import YouTube from 'react-youtube';
-import ReactPlayer from "react-player"
+import FacebookEmbed, { isFacebookVideoUrl } from '../components/FacebookEmbed';
 import AdsLeaderboard from '../components/AdsLeaderboard';
 import { removeEdgeMeta } from '../edgeMeta';
 
@@ -72,11 +72,23 @@ const Article = (props) => {
                 return (<YouTube videoId={id} />)
             },
             fbvideo: ({ node }) => {
-                const {url} = node
-                return (<ReactPlayer
-                    url={url}
-                    controls
-                  />)
+                const url = (node.url || '').trim()
+                // a few older fbvideo blocks hold YouTube links (react-player used to play them)
+                if (/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(url)) {
+                    const id = getYouTubeId(url)
+                    return id ? (<YouTube videoId={id} />) : null
+                }
+                return (<FacebookEmbed url={url} />)
+            },
+            // A paragraph that is nothing but a Facebook video/reel link becomes an embed,
+            // so editors can simply paste the link into the text.
+            block: (props) => {
+                const { node } = props
+                if ((node.style || 'normal') === 'normal' && !node.listItem) {
+                    const text = (node.children || []).map(c => c.text || '').join('').trim()
+                    if (isFacebookVideoUrl(text)) return (<FacebookEmbed url={text} />)
+                }
+                return BlockContent.defaultSerializers.types.block(props)
             }
         },
         marks: {
