@@ -1,8 +1,9 @@
 // Serves the SPA shell with real metadata, so crawlers and link-preview
 // scrapers (Facebook etc.) see it without running JavaScript:
 //  - /stiri/<slug>: the article's title, description, canonical, Open Graph
-//    tags, NewsArticle structured data and the article text itself; a real
-//    404 for unknown slugs
+//    tags, NewsArticle structured data and the article text itself - from
+//    Sanity, or else from the article archive (MariaDB, /api/archive/...);
+//    a real 404 only when neither has it
 //  - /, /stiri, /contact, /cookies, /confidentialitate: their title,
 //    description, canonical and Open Graph tags; the home page also gets the
 //    latest headlines as links, and organization structured data
@@ -15,8 +16,11 @@
 //  - any error falls back to the plain shell, never to an error page
 //  - every invocation logs one line (Netlify > Cloud compute > Edge Function
 //    logs), so invocations can be counted without the billing page
-import type { SanityPost } from './lib/meta.ts';
+import type { ArchiveArticle, SanityPost } from './lib/meta.ts';
 import {
+  archiveApiPath,
+  archiveArticleTags,
+  archiveRootMarkup,
   articleRootMarkup,
   articleTags,
   headlineMarkup,
@@ -59,6 +63,20 @@ const fetchJson = async (url: string) => {
   const res = await fetch(url, { signal: AbortSignal.timeout(SANITY_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`Sanity responded ${res.status}`);
   return (await res.json()).result;
+};
+
+// The archive API (a Netlify Function on this site). An article, null when it
+// does not exist (404), or 'unavailable' for any other failure.
+const fetchArchive = async (url: URL): Promise<ArchiveArticle | null | 'unavailable'> => {
+  try {
+    const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(SANITY_TIMEOUT_MS) });
+    if (res.status === 404) return null;
+    if (!res.ok) return 'unavailable';
+    const a = (await res.json()) as ArchiveArticle;
+    return a && a._id && a.title ? a : null;
+  } catch {
+    return 'unavailable';
+  }
 };
 
 export default async (request: Request, context: Context): Promise<Response> => {
@@ -112,9 +130,23 @@ export default async (request: Request, context: Context): Promise<Response> => 
       return respond(injectIntoShell(html, title, tags), 404, NOT_FOUND_TTL);
     }
 
+    // ask Sanity and the archive at once; Sanity's copy wins
+    const archived = fetchArchive(new URL(archiveApiPath(slug), request.url));
     const post: SanityPost | null = await fetchJson(sanityUrl(slug));
 
     if (!post || !post.title) {
+      const a = await archived;
+      if (a === 'unavailable') {
+        // can't tell whether the article exists: never claim it doesn't
+        console.log(`page-meta archive-unavailable passthrough ${ms()} ${slug}`);
+        return plainShell();
+      }
+      if (a) {
+        const { title, tags } = archiveArticleTags(slug, a);
+        const withBody = injectIntoRoot(injectIntoShell(html, title, tags), archiveRootMarkup(a));
+        console.log(`page-meta 200 archive ${ms()} ${slug}`);
+        return respond(withBody, 200, ARTICLE_TTL);
+      }
       const { title, tags } = notFoundTags();
       console.log(`page-meta 404 ${ms()} ${slug}`);
       return respond(injectIntoShell(html, title, tags), 404, NOT_FOUND_TTL);

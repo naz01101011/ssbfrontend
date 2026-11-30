@@ -9,6 +9,7 @@
     "emailjs-com": "^2.4.1",
     "get-youtube-id": "^1.0.1",
     "materialize-css": "^1.0.0-rc.2",
+    "mysql2": "3.11.5",
     "postcss-normalize": "^10.0.1",
     "react": "^19.0.0",
     "react-adsense": "^0.1.0",
@@ -27,7 +28,8 @@
     "test": "react-scripts test",
     "test:edge": "node --test netlify/edge-functions/lib/meta.test.ts",
     "eject": "react-scripts eject",
-    "deploy": "aws s3 cp build/ s3://ssb-web/ --recursive"
+    "deploy": "aws s3 cp build/ s3://ssb-web/ --recursive",
+    "dev:api": "node scripts/dev-archive-api.mjs"
   },
   "eslintConfig": {
     "extends": "react-app"
@@ -49,5 +51,6 @@
     "js-cookie": "^3.0.8",
     "shell-quote": "^1.8.5",
     "websocket-driver": "^0.7.5"
-  }
+  },
+  "proxy": "http://localhost:8787"
 }

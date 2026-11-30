@@ -1,8 +1,9 @@
 // Generates public/sitemap.xml (and sitemap-N.xml + an index when there are
-// more URLs than the 50,000 a single sitemap may hold) from Sanity.
-// Runs automatically before `yarn build`. If Sanity cannot be reached it
-// still writes the static pages and warns, so a Sanity outage does not
-// block a deploy.
+// more URLs than the 50,000 a single sitemap may hold) from Sanity and the
+// article archive (MariaDB; only when ARCHIVE_DB_* is set - see
+// netlify/functions/lib/archive-db.mjs). An article in both is listed once.
+// Runs automatically before `yarn build`. If a source cannot be reached it
+// still writes what it has and warns, so an outage does not block a deploy.
 const fs = require('fs');
 const path = require('path');
 
@@ -67,6 +68,30 @@ const main = async () => {
     );
   } catch (err) {
     console.warn('WARNING: could not fetch posts for the sitemap (' + err.message + '); writing static pages only.');
+  }
+
+  // archive articles not already listed from Sanity
+  const db = await import('../netlify/functions/lib/archive-db.mjs');
+  if (db.isConfigured()) {
+    try {
+      const seen = new Set(entries.map((e) => e.loc));
+      let added = 0;
+      for (const a of await db.allSlugs()) {
+        const loc = '/stiri/' + encodeURIComponent(a.slug);
+        if (!seen.has(loc)) {
+          seen.add(loc);
+          entries.push({ loc, lastmod: a.updatedAt });
+          added++;
+        }
+      }
+      console.log(`sitemap: ${added} archive articles added`);
+    } catch (err) {
+      console.warn('WARNING: could not read the article archive for the sitemap (' + err.message + ').');
+    } finally {
+      await db.close();
+    }
+  } else {
+    console.log('sitemap: ARCHIVE_DB_* not set, archive articles not included');
   }
 
   // clear sitemaps from a previous run

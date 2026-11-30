@@ -387,3 +387,81 @@ export const articleJsonLd = (slug: string, post: SanityPost): string => {
 // it unstyled before the app renders; React replaces #root's content.
 export const articleRootMarkup = (post: SanityPost): string =>
   `<article class="sr-only"><h1>${escapeHtml((post.title ?? '').trim())}</h1>${portableTextToHtml(post.body)}</article>`;
+
+// ---- Archive articles (MariaDB, via /api/archive/article/<slug>) ----------
+// Articles no longer (or not only) in Sanity. Same tags, structured data and
+// crawler markup as Sanity articles; the image is served as stored, so its
+// real size is reported instead of the 1200x630 crop.
+
+export type ArchiveArticle = {
+  _id?: string;
+  title?: string;
+  slug?: string;
+  publishedAt?: string;
+  updatedAt?: string | null;
+  description?: string;
+  bodyHtml?: string;
+  mainImage?: { url: string; width: number; height: number; alt?: string } | null;
+  categ?: string | null;
+  authors?: string[];
+};
+
+export const archiveApiPath = (slug: string): string => `/api/archive/article/${encodeURIComponent(slug)}`;
+
+export const archiveArticleTags = (slug: string, a: ArchiveArticle): { title: string; tags: string } => {
+  const title = (a.title ?? '').trim();
+  const description = (a.description ?? '').trim();
+  const url = articleUrl(slug);
+  const img = a.mainImage;
+  const t = [
+    description && `<meta name="description" content="${escapeHtml(description)}" />`,
+    `<link rel="canonical" href="${escapeHtml(url)}" />`,
+    `<meta property="og:type" content="article" />`,
+    `<meta property="og:url" content="${escapeHtml(url)}" />`,
+    `<meta property="og:title" content="${escapeHtml(title)}" />`,
+    description && `<meta property="og:description" content="${escapeHtml(description)}" />`,
+    img && `<meta property="og:image" content="${escapeHtml(img.url)}" />`,
+    img && `<meta property="og:image:width" content="${Number(img.width)}" />`,
+    img && `<meta property="og:image:height" content="${Number(img.height)}" />`,
+    a.publishedAt && `<meta property="article:published_time" content="${escapeHtml(a.publishedAt)}" />`,
+    a.updatedAt && `<meta property="article:modified_time" content="${escapeHtml(a.updatedAt)}" />`,
+    a.categ && `<meta property="article:section" content="${escapeHtml(a.categ)}" />`,
+    `<meta name="twitter:card" content="${img ? 'summary_large_image' : 'summary'}" />`,
+  ]
+    .filter(Boolean)
+    .map((x) => tag(x as string));
+  t.push(archiveJsonLd(slug, a));
+  return { title, tags: t.join('\n    ') };
+};
+
+export const archiveJsonLd = (slug: string, a: ArchiveArticle): string => {
+  const description = (a.description ?? '').trim();
+  const authors = (a.authors ?? []).filter((x) => !!x?.trim());
+  return jsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl(slug) },
+    headline: (a.title ?? '').trim().slice(0, 110),
+    ...(description && { description }),
+    ...(a.mainImage && { image: [a.mainImage.url] }),
+    ...(a.publishedAt && { datePublished: a.publishedAt }),
+    dateModified: a.updatedAt ?? a.publishedAt,
+    author: authors.length
+      ? authors.map((name) => ({ '@type': 'Person', name: name.trim() }))
+      : { '@type': 'Organization', name: 'Știri de Sibiu', url: `${SITE}/` },
+    publisher: {
+      '@type': 'NewsMediaOrganization',
+      name: 'Știri de Sibiu',
+      url: `${SITE}/`,
+      logo: { '@type': 'ImageObject', url: `${SITE}/logo512.png`, width: 512, height: 512 },
+    },
+    inLanguage: 'ro',
+    isAccessibleForFree: true,
+    ...(a.categ && { articleSection: a.categ }),
+  });
+};
+
+// bodyHtml comes from our own converter (escaped text, safe links); capped like
+// the Sanity body
+export const archiveRootMarkup = (a: ArchiveArticle): string =>
+  `<article class="sr-only"><h1>${escapeHtml((a.title ?? '').trim())}</h1>${(a.bodyHtml ?? '').slice(0, MAX_BODY_HTML)}</article>`;
