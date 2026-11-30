@@ -338,7 +338,8 @@ test('handler: non-HTML shell is passed through untouched', async () => {
 const ARCHIVED = {
   _id: 'abc', title: 'Știre "veche" <din> arhivă', slug: 'stire-veche', publishedAt: '2016-03-08T19:25:50.000Z',
   updatedAt: '2021-06-04T15:49:10.000Z', description: 'Descriere & rezumat', bodyHtml: '<p>Text din arhivă</p>',
-  mainImage: { url: 'https://media.example.ro/images/ab/abc-640x400.jpg', width: 640, height: 400, alt: '' },
+  mainImage: { url: 'https://media.example.ro/web/ab/abc-w900.webp', width: 640, height: 400, alt: '',
+    ogUrl: 'https://media.example.ro/og/ab/abc-og.jpg', ogWidth: 1200, ogHeight: 630 },
   categ: 'Arhiva', authors: ['Stiri de Sibiu'],
 };
 // Sanity and the archive answer separately; records which were asked
@@ -362,13 +363,19 @@ test('archiveArticleTags: escaped, real image size, JSON-LD with the archive ima
   assert.equal(title, 'Știre "veche" <din> arhivă');
   assert.ok(tags.includes('og:title" content="Știre &quot;veche&quot; &lt;din&gt; arhivă"'));
   assert.ok(tags.includes('content="Descriere &amp; rezumat"'));
-  assert.ok(tags.includes('og:image" content="https://media.example.ro/images/ab/abc-640x400.jpg"'));
-  assert.ok(tags.includes('og:image:width" content="640"') && tags.includes('og:image:height" content="400"'));
+  assert.ok(tags.includes('og:image" content="https://media.example.ro/og/ab/abc-og.jpg"'));
+  assert.ok(tags.includes('og:image:width" content="1200"') && tags.includes('og:image:height" content="630"'));
   assert.ok(tags.includes('article:section" content="Arhiva"'));
-  assert.ok(tags.includes('"image":["https://media.example.ro/images/ab/abc-640x400.jpg"]'));
+  assert.ok(tags.includes('"image":["https://media.example.ro/og/ab/abc-og.jpg","https://media.example.ro/web/ab/abc-w900.webp"]'));
   assert.ok(tags.includes('"author":[{"@type":"Person","name":"Stiri de Sibiu"}]'));
   const lines = tags.split('\n').map((l) => l.trim()).filter((l) => !l.startsWith('<script'));
   assert.ok(lines.every((l) => l.includes('data-edge="1"')), tags);
+});
+
+test('archiveArticleTags: without a preview copy, the web copy and its size are used', () => {
+  const { tags } = archiveArticleTags('x', { ...ARCHIVED, mainImage: { url: 'https://media.example.ro/web/ab/abc-w900.webp', width: 640, height: 400 } });
+  assert.ok(tags.includes('og:image" content="https://media.example.ro/web/ab/abc-w900.webp"'));
+  assert.ok(tags.includes('og:image:width" content="640"') && tags.includes('og:image:height" content="400"'));
 });
 
 test('archiveRootMarkup: hidden article, escaped title, converter HTML as is', () => {

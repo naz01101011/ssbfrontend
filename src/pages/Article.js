@@ -114,7 +114,9 @@ const Article = (props) => {
     // archive images are served as stored (no Sanity image pipeline); the main
     // image is cropped to the same 2:1 frame by CSS
     const isArchive = source === 'archive';
-    const ogImage = !img ? '' : isArchive ? img.url : urlFor(img).width(900).height(450).fit('crop').crop('focalpoint').quality(60).url();
+    // link previews use the archive's 1200x630 JPEG copy when it has one
+    const ogImage = !img ? '' : isArchive ? (img.ogUrl || img.url) : urlFor(img).width(900).height(450).fit('crop').crop('focalpoint').quality(60).url();
+    const ogSize = !img ? null : isArchive ? (img.ogUrl ? [img.ogWidth, img.ogHeight] : [img.width, img.height]) : [900, 450];
 
     // our own tags are rendered once the article (or its absence) is known
     useEffect(() => {
@@ -157,8 +159,8 @@ const Article = (props) => {
                         <meta property="og:title" content={title} />
                         <meta property="og:image" content={ogImage} />
                         <meta property="og:description" content={excerpt} />
-                        {img && <meta property="og:image:width" content={String(isArchive ? img.width : 900)} />}
-                        {img && <meta property="og:image:height" content={String(isArchive ? img.height : 450)} />}
+                        {ogSize && <meta property="og:image:width" content={String(ogSize[0])} />}
+                        {ogSize && <meta property="og:image:height" content={String(ogSize[1])} />}
                         <meta name="twitter:card" content={img ? 'summary_large_image' : 'summary'} />
                     </Helmet>
                 )}

@@ -98,7 +98,8 @@ export const articleBySlug = async (slug) => {
   const rows = await query(
     `SELECT a.id, a.sanity_id, a.title, a.slug, a.excerpt, a.body_html, LEFT(a.body_text, 1000) AS body_start,
             a.published_at, a.updated_at, a.main_image_alt, a.main_image_caption,
-            i.url AS img_url, i.width AS img_width, i.height AS img_height
+            i.url AS img_url, i.width AS img_width, i.height AS img_height,
+            i.web_url, i.web_width, i.web_height, i.og_url, i.og_width, i.og_height
        FROM articles a LEFT JOIN images i ON i.id = a.main_image_id
       WHERE a.slug = ? LIMIT 1`,
     [slug]
@@ -126,8 +127,19 @@ export const articleBySlug = async (slug) => {
     excerpt: r.excerpt || '',
     description: describeText(r.excerpt, r.body_start),
     bodyHtml: r.body_html,
+    // url/width/height: the web-sized copy shown on the page (the original when
+    // there is none); og*: the 1200x630 link-preview copy, when there is one
     mainImage: r.img_url
-      ? { url: r.img_url, width: r.img_width, height: r.img_height, alt: r.main_image_alt || '', caption: r.main_image_caption || '' }
+      ? {
+          url: r.web_url || r.img_url,
+          width: r.web_url ? r.web_width : r.img_width,
+          height: r.web_url ? r.web_height : r.img_height,
+          ogUrl: r.og_url || null,
+          ogWidth: r.og_url ? r.og_width : null,
+          ogHeight: r.og_url ? r.og_height : null,
+          alt: r.main_image_alt || '',
+          caption: r.main_image_caption || '',
+        }
       : null,
     categ: cats[0]?.title || null,
     authors: authors.map((a) => a.name),
