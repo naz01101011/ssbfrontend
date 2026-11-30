@@ -3,7 +3,6 @@ import { getCookieConsentValue, resetCookieConsentValue } from "react-cookie-con
 export const hasTrackingConsent = () => getCookieConsentValue() === "true";
 
 const GA_ID = "G-FHFHVKW044";
-const TRAFIC_ID = "stiridesibiu-ro";
 const ADSENSE_CLIENT = "ca-pub-2723789094037700";
 
 let loaded = false;
@@ -54,13 +53,7 @@ export const loadTracking = () => {
     });
   }
 
-  // trafic.ro
-  window.t_rid = TRAFIC_ID;
-  window.t_js_dw_time = new Date().getTime();
-  window.t_as_js_en = true;
-  addScript(
-    `https://secure.trafic.ro/js/trafic.js?tk=${Math.pow(10, 16) * Math.random()}&t_rid=${TRAFIC_ID}`
-  );
+  // trafic.ro (current snippet: the logger script only)
   addScript("https://ts.trafic.ro/js/traficlogger.js");
 
   // Google AdSense
