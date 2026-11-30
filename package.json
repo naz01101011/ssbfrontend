@@ -9,8 +9,7 @@
     "emailjs-com": "^2.4.1",
     "get-youtube-id": "^1.0.1",
     "materialize-css": "^1.0.0-rc.2",
-    "mysql2": "3.11.5",
-    "postcss-normalize": "^10.0.1",
+    "mysql2": "3.24.6",
     "react": "^19.0.0",
     "react-adsense": "^0.1.0",
     "react-calendar": "^3.2.1",
@@ -18,7 +17,6 @@
     "react-dom": "^19.0.0",
     "react-helmet-async": "^3.0.0",
     "react-router-dom": "^5.1.2",
-    "react-scripts": "^5.0.1",
     "react-youtube": "^7.13.1"
   },
   "scripts": {
@@ -46,10 +44,15 @@
       "last 1 safari version"
     ]
   },
-  "devDependencies": {},
+  "devDependencies": {
+    "postcss-normalize": "^10.0.1",
+    "react-scripts": "^5.0.1"
+  },
   "resolutions": {
     "js-cookie": "^3.0.8",
+    "qs": "6.16.1",
     "shell-quote": "^1.8.5",
+    "underscore": "1.13.8",
     "websocket-driver": "^0.7.5"
   },
   "proxy": "http://localhost:8787"
