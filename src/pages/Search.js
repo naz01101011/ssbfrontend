@@ -1,6 +1,6 @@
 import React, {useState, useEffect, useCallback} from 'react';
 import SideBar from '../components/SideBar';
-import Client from '../components/Client';
+import { searchArticles } from '../data/articles';
 import NewsList from '../components/NewsList';
 import {Link} from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -12,16 +12,14 @@ const Search = (props) => {
     const [results, setResults] = useState([]);
 
     const search = useCallback(() => {
-        // console.log(term);
-        let searchQuery = '*[_type == "post" && defined(publishedAt) && title match $pattern] | order(publishedAt desc) { _id, title, publishedAt, "categ": categories[0]->title, "slug": slug.current}[0...20]'
-
         if (!term.trim()) {
             setResults([])
             setLoaded(true)
             return
         }
 
-        Client.fetch(searchQuery, { pattern: '*' + term.trim() + '*' })
+        // Sanity and the archive, merged (src/data/articles.js)
+        searchArticles(term)
         .then(res => {
             setResults(res)
             setLoaded(true)

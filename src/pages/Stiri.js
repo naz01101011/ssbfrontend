@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import Client from "../components/Client";
+import { getArticlesBetween } from "../data/articles";
 import NewsList from "../components/NewsList";
 import SideBar from "../components/SideBar";
 import Calendar from "react-calendar";
@@ -16,10 +16,9 @@ const Stiri = () => {
   useEffect(() => {
     const dayStart = new Date(value.getFullYear(), value.getMonth(), value.getDate());
     const dayEnd = new Date(value.getFullYear(), value.getMonth(), value.getDate() + 1);
-    const query =
-      '*[_type == "post" && publishedAt >= $start && publishedAt < $end] | order(publishedAt desc) { _id, title, publishedAt, "categ": categories[0]->title, "authorName": authors[0].author->name, "slug": slug.current}';
+    // Sanity and the archive, merged (src/data/articles.js)
     const fetchData = () => {
-      Client.fetch(query, { start: dayStart.toISOString(), end: dayEnd.toISOString() })
+      getArticlesBetween(dayStart, dayEnd)
         .then((res) => {
           setArchive(res);
           setLoaded(true);

@@ -1,3 +1,52 @@
+# Știri de Sibiu - frontend
+
+## Articles from two sources
+
+Articles come from **Sanity** (live, editable) and from the **article archive** in
+MariaDB (older articles, including ones no longer in Sanity; built with
+`ssbarchive/mariadb-import`). The site shows them as one source:
+
+- `src/data/articles.js` - the only place the app reads articles. It asks Sanity and
+  the archive in parallel; an article in both (same `_id`) is shown from Sanity.
+  Day archive (`/stiri`) and search merge both lists, newest first.
+- `netlify/functions/archive.mjs` - the archive API (Netlify Function):
+  `GET /api/archive/article/<slug>`, `/api/archive/day?start=&end=`,
+  `/api/archive/search?q=`. Responses are cached on Netlify's CDN (articles 7 days),
+  so most requests never reach the function or the database.
+  All SQL is in `netlify/functions/lib/archive-db.mjs`.
+- `netlify/edge-functions/page-meta.ts` - for `/stiri/<slug>` it serves Sanity's
+  article, else the archive's (metadata, structured data, crawler text); a real 404
+  only when neither has it, and never a 404 when the archive can't be reached.
+- `scripts/generate-sitemap.js` - lists both (once each).
+- `src/components/ArchiveBody.js` - renders an archive article's stored HTML, with the
+  site's own Facebook player for videos.
+
+If the archive is not configured or unreachable, the site keeps working on Sanity alone.
+
+### Configuration (Netlify environment variables, for functions and builds)
+
+| Variable | |
+|---|---|
+| `ARCHIVE_DB_HOST`, `ARCHIVE_DB_PORT` | MariaDB host and port (3306) |
+| `ARCHIVE_DB_USER`, `ARCHIVE_DB_PASSWORD` | a **read-only** user (SELECT on the archive database) |
+| `ARCHIVE_DB_NAME` | database name |
+| `ARCHIVE_DB_SSL` | `true` to connect over TLS (verify the server certificate) |
+| `ARCHIVE_DB_SOCKET` | local development only: unix socket instead of host/port |
+
+### Local development
+
+```bash
+# MariaDB with the archive (see ssbarchive/mariadb-import/README.md), then:
+yarn dev:api        # archive API on :8787 (defaults to the local socket, db ssb_archive)
+yarn start          # the app on :3000; "proxy" in package.json sends /api/* to :8787
+```
+Archive image URLs point at the image storage; for the local import that is
+`http://localhost:8099` (`cd ssbarchive/image-storage && python3 -m http.server 8099`).
+
+Tests: `yarn test:edge` (edge function), `CI=true yarn test` (app).
+
+---
+
 # First things first
 
 export NODE_OPTIONS=--openssl-legacy-provider

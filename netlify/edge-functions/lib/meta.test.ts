@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import handler, { config } from '../page-meta.ts';
 import {
-  STATIC_PAGES, articleJsonLd, articleRootMarkup, articleTags, describe, escapeHtml, headlineMarkup, imageUrl, injectIntoRoot, injectIntoShell, isArchivePath, portableTextToHtml, slugFromPath, sanityUrl, staticTags,
+  STATIC_PAGES, archiveApiPath, archiveArticleTags, archiveRootMarkup, articleJsonLd, articleRootMarkup, articleTags, describe, escapeHtml, headlineMarkup, imageUrl, injectIntoRoot, injectIntoShell, isArchivePath, portableTextToHtml, slugFromPath, sanityUrl, staticTags,
 } from './meta.ts';
 
 const SHELL = '<!doctype html><html><head><title>Stiri de Sibiu</title></head><body><div id="root"></div></body></html>';
@@ -331,4 +331,93 @@ test('handler: non-HTML shell is passed through untouched', async () => {
   const res = await handler(req('/stiri/x'), c);
   assert.equal(res.status, 404);
   assert.equal(await res.text(), 'x');
+});
+
+// ---- archive (MariaDB) fallback -------------------------------------------
+
+const ARCHIVED = {
+  _id: 'abc', title: 'Știre "veche" <din> arhivă', slug: 'stire-veche', publishedAt: '2016-03-08T19:25:50.000Z',
+  updatedAt: '2021-06-04T15:49:10.000Z', description: 'Descriere & rezumat', bodyHtml: '<p>Text din arhivă</p>',
+  mainImage: { url: 'https://media.example.ro/images/ab/abc-640x400.jpg', width: 640, height: 400, alt: '' },
+  categ: 'Arhiva', authors: ['Stiri de Sibiu'],
+};
+// Sanity and the archive answer separately; records which were asked
+const both = (sanityResult: unknown, archive: () => Response) => {
+  const asked: string[] = [];
+  const impl = (async (input: RequestInfo | URL) => {
+    const u = String(input instanceof Request ? input.url : input);
+    if (u.includes('/api/archive/')) { asked.push('archive:' + new URL(u).pathname); return archive(); }
+    asked.push('sanity');
+    return new Response(JSON.stringify({ result: sanityResult }));
+  }) as typeof fetch;
+  return { impl, asked };
+};
+
+test('archiveApiPath encodes the slug as one path segment', () => {
+  assert.equal(archiveApiPath(' Cod: galben / vânt '), '/api/archive/article/%20Cod%3A%20galben%20%2F%20v%C3%A2nt%20');
+});
+
+test('archiveArticleTags: escaped, real image size, JSON-LD with the archive image', () => {
+  const { title, tags } = archiveArticleTags('stire-veche', ARCHIVED);
+  assert.equal(title, 'Știre "veche" <din> arhivă');
+  assert.ok(tags.includes('og:title" content="Știre &quot;veche&quot; &lt;din&gt; arhivă"'));
+  assert.ok(tags.includes('content="Descriere &amp; rezumat"'));
+  assert.ok(tags.includes('og:image" content="https://media.example.ro/images/ab/abc-640x400.jpg"'));
+  assert.ok(tags.includes('og:image:width" content="640"') && tags.includes('og:image:height" content="400"'));
+  assert.ok(tags.includes('article:section" content="Arhiva"'));
+  assert.ok(tags.includes('"image":["https://media.example.ro/images/ab/abc-640x400.jpg"]'));
+  assert.ok(tags.includes('"author":[{"@type":"Person","name":"Stiri de Sibiu"}]'));
+  const lines = tags.split('\n').map((l) => l.trim()).filter((l) => !l.startsWith('<script'));
+  assert.ok(lines.every((l) => l.includes('data-edge="1"')), tags);
+});
+
+test('archiveRootMarkup: hidden article, escaped title, converter HTML as is', () => {
+  assert.equal(archiveRootMarkup(ARCHIVED), '<article class="sr-only"><h1>Știre &quot;veche&quot; &lt;din&gt; arhivă</h1><p>Text din arhivă</p></article>');
+});
+
+test('handler: not in Sanity but in the archive -> 200 with the archive article', async () => {
+  const f = both(null, () => new Response(JSON.stringify(ARCHIVED)));
+  await withFetch(f.impl, async () => {
+    const res = await handler(req('/stiri/stire-veche'), ctx());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(html.includes('<title data-edge="1">Știre &quot;veche&quot; &lt;din&gt; arhivă</title>'));
+    assert.ok(html.includes('<div id="root"><article class="sr-only"><h1>'));
+    assert.ok(html.includes('<p>Text din arhivă</p>'));
+    assert.ok(html.includes('"@type":"NewsArticle"'));
+    assert.match(res.headers.get('netlify-cdn-cache-control')!, /s-maxage=21600/);
+    assert.deepEqual(f.asked.sort(), ['archive:/api/archive/article/stire-veche', 'sanity']);
+  });
+});
+
+test('handler: in neither -> real 404', async () => {
+  const f = both(null, () => new Response('{"error":"not found"}', { status: 404 }));
+  await withFetch(f.impl, async () => {
+    const res = await handler(req('/stiri/nu-exista'), ctx());
+    assert.equal(res.status, 404);
+    assert.ok((await res.text()).includes('noindex'));
+  });
+});
+
+test('handler: archive unreachable or failing -> plain shell, never a 404', async () => {
+  for (const archive of [() => new Response('{"error":"archive unavailable"}', { status: 502 }), () => { throw new Error('network'); }]) {
+    const f = both(null, archive as () => Response);
+    await withFetch(f.impl, async () => {
+      const res = await handler(req('/stiri/poate-exista'), ctx());
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(!html.includes('noindex') && !html.includes('data-edge'));
+    });
+  }
+});
+
+test('handler: in both -> Sanity wins', async () => {
+  const f = both({ title: 'Din Sanity', body: [] }, () => new Response(JSON.stringify(ARCHIVED)));
+  await withFetch(f.impl, async () => {
+    const res = await handler(req('/stiri/stire-veche'), ctx());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(html.includes('<title data-edge="1">Din Sanity</title>'));
+    assert.ok(!html.includes('Text din arhivă'));
+  });
 });

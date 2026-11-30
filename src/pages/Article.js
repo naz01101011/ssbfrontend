@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import Client from '../components/Client'
+import { getArticle } from '../data/articles';
+import ArchiveBody from '../components/ArchiveBody';
 //import SerializeText from '../serializers/SerializeText'
 import SerializeDate from '../serializers/SerializeDate'
 import urlFor from '../components/ImgBuilder'
@@ -23,6 +24,8 @@ const Article = (props) => {
     const [cat, setCat] = useState('');
     const [img, setImg] = useState(null);
     const [articleUrl, setArticleUrl] = useState('');
+    const [source, setSource] = useState('sanity'); // 'sanity' | 'archive' (MariaDB)
+    const [bodyHtml, setBodyHtml] = useState('');
     const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState('');
     const [notFound, setNotFound] = useState(false);
@@ -31,22 +34,28 @@ const Article = (props) => {
 
         const fetchData = () => {
             let slug = props.match.params.article_slug
-            let query = '*[slug.current == $slug]{ _id, title, mainImage, publishedAt, "categ": categories[0]->title, body, excerpt}';
 
-            Client.fetch(query, { slug })
-                .then(res => {
-                    if (!res || res.length === 0) {
+            // Sanity first, then the archive (src/data/articles.js)
+            getArticle(slug)
+                .then(a => {
+                    if (!a) {
                         setNotFound(true)
                         return
                     }
-                    setTitle(res[0].title)
-                    setBody(res[0].body)
-                    setExcerpt(res[0].excerpt?.[0]?.children?.[0]?.text || '')
-                    //setId(res[0]._id)
-                    setDate(SerializeDate(res[0].publishedAt))
-                    setCat(res[0].categ)
-                    setImg(res[0].mainImage)
-                    setArticleUrl("https://www.stiridesibiu.ro/stiri/" + slug)
+                    setSource(a.source)
+                    setTitle(a.title)
+                    if (a.source === 'archive') {
+                        setBodyHtml(a.bodyHtml)
+                        setExcerpt(a.description || '')
+                        setImg(a.mainImage) // { url, width, height, alt }
+                    } else {
+                        setBody(a.body)
+                        setExcerpt(a.excerpt?.[0]?.children?.[0]?.text || '')
+                        setImg(a.mainImage)
+                    }
+                    setDate(SerializeDate(a.publishedAt))
+                    setCat(a.categ)
+                    setArticleUrl("https://www.stiridesibiu.ro/stiri/" + encodeURIComponent(slug))
                     setLoaded(true);
                 })
                 .catch(err => {
@@ -102,6 +111,11 @@ const Article = (props) => {
 
     }
 
+    // archive images are served as stored (no Sanity image pipeline); the main
+    // image is cropped to the same 2:1 frame by CSS
+    const isArchive = source === 'archive';
+    const ogImage = !img ? '' : isArchive ? img.url : urlFor(img).width(900).height(450).fit('crop').crop('focalpoint').quality(60).url();
+
     // our own tags are rendered once the article (or its absence) is known
     useEffect(() => {
         if (loaded || notFound) removeEdgeMeta();
@@ -141,10 +155,10 @@ const Article = (props) => {
                         <meta property="og:type" content="article" />
                         <meta property="og:url" content={articleUrl} />
                         <meta property="og:title" content={title} />
-                        <meta property="og:image" content={img ? urlFor(img).width(900).height(450).fit('crop').crop('focalpoint').quality(60).url() : ''} />
+                        <meta property="og:image" content={ogImage} />
                         <meta property="og:description" content={excerpt} />
-                        {img && <meta property="og:image:width" content="900" />}
-                        {img && <meta property="og:image:height" content="450" />}
+                        {img && <meta property="og:image:width" content={String(isArchive ? img.width : 900)} />}
+                        {img && <meta property="og:image:height" content={String(isArchive ? img.height : 450)} />}
                         <meta name="twitter:card" content={img ? 'summary_large_image' : 'summary'} />
                     </Helmet>
                 )}
@@ -156,7 +170,9 @@ const Article = (props) => {
 
                         <div className='row section'>
                             <div className='col s12 m8'>
-                                {img ? (
+                                {img && isArchive ? (
+                                    <img className='responsive-img archive-main-image' width={900} height={450} fetchPriority='high' src={img.url} alt={img.alt || title} />
+                                ) : img ? (
                                     <img className='responsive-img' width={900} height={450} fetchPriority='high' src={urlFor(img).width(900).height(450).fit('crop').crop('focalpoint').quality(60).url()} alt={img.alt || title} />
                                 ) : (
                                     <span className='info grey lighten-4  grey-text text-darken-2'>Articol fără imagine</span>
@@ -167,7 +183,11 @@ const Article = (props) => {
 
                                 <AdsLeaderboard position='mid-leaderboard' googleads='true'/>
 
-                                <BlockContent blocks={body} serializers={serializers} />
+                                {isArchive ? (
+                                    <ArchiveBody html={bodyHtml} />
+                                ) : (
+                                    <BlockContent blocks={body} serializers={serializers} />
+                                )}
                             </div>
                             <div className='col s12 m4'>
                                 <SideBar />

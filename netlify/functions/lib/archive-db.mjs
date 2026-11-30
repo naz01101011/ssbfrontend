@@ -1,0 +1,156 @@
+// Read access to the article archive in MariaDB (built by
+// ssbarchive/mariadb-import/sanity_to_mariadb.py). All SQL lives here, so the
+// API can move to another host without touching the callers.
+//
+// Connection settings come from the environment:
+//   ARCHIVE_DB_HOST, ARCHIVE_DB_PORT (3306), ARCHIVE_DB_USER, ARCHIVE_DB_PASSWORD,
+//   ARCHIVE_DB_NAME, ARCHIVE_DB_SSL ("true" -> TLS with certificate check),
+//   ARCHIVE_DB_SOCKET (local development: unix socket instead of host/port)
+import mysql from 'mysql2/promise';
+
+let pool = null;
+
+export const isConfigured = (env = process.env) =>
+  Boolean(env.ARCHIVE_DB_NAME && (env.ARCHIVE_DB_HOST || env.ARCHIVE_DB_SOCKET));
+
+const getPool = () => {
+  if (pool) return pool;
+  const env = process.env;
+  pool = mysql.createPool({
+    ...(env.ARCHIVE_DB_SOCKET
+      ? { socketPath: env.ARCHIVE_DB_SOCKET }
+      : { host: env.ARCHIVE_DB_HOST, port: Number(env.ARCHIVE_DB_PORT || 3306) }),
+    user: env.ARCHIVE_DB_USER,
+    password: env.ARCHIVE_DB_PASSWORD,
+    database: env.ARCHIVE_DB_NAME,
+    ssl: env.ARCHIVE_DB_SSL === 'true' ? { rejectUnauthorized: true } : undefined,
+    charset: 'utf8mb4',
+    dateStrings: true, // times are stored in UTC; keep them as text, add the Z ourselves
+    connectionLimit: 2, // serverless: few connections per instance
+    connectTimeout: 4000,
+    enableKeepAlive: true,
+  });
+  return pool;
+};
+
+// "2024-05-01 10:00:00.123" (UTC) -> "2024-05-01T10:00:00.123Z"
+export const toIso = (s) => (s ? s.replace(' ', 'T') + (s.includes('.') ? 'Z' : '.000Z') : null);
+
+// ISO date/time from the client -> "YYYY-MM-DD HH:MM:SS.mmm" UTC; null if invalid
+export const toSqlTime = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().replace('T', ' ').replace('Z', '');
+};
+
+const LIST_COLUMNS = `
+  a.sanity_id, a.title, a.slug, a.published_at,
+  (SELECT c.title FROM article_categories ac JOIN categories c ON c.id = ac.category_id
+    WHERE ac.article_id = a.id ORDER BY ac.position LIMIT 1) AS categ,
+  (SELECT au.name FROM article_authors aa JOIN authors au ON au.id = aa.author_id
+    WHERE aa.article_id = a.id ORDER BY aa.position LIMIT 1) AS author_name`;
+
+// Same fields the app's Sanity list queries return, plus source.
+export const listItem = (r) => ({
+  _id: r.sanity_id,
+  title: r.title,
+  slug: r.slug,
+  publishedAt: toIso(r.published_at),
+  categ: r.categ || null,
+  authorName: r.author_name || null,
+  source: 'archive',
+});
+
+const query = async (sql, params) => {
+  const [rows] = await getPool().query(sql, params);
+  return rows;
+};
+
+export const articlesBetween = async (start, end) => {
+  const rows = await query(
+    `SELECT ${LIST_COLUMNS} FROM articles a
+      WHERE a.published_at >= ? AND a.published_at < ?
+      ORDER BY a.published_at DESC LIMIT 500`,
+    [start, end]
+  );
+  return rows.map(listItem);
+};
+
+// Title contains the term, ignoring case and diacritics (the title column's
+// collation), newest first - like the app's Sanity search.
+export const searchTitles = async (term, limit = 20) => {
+  const like = '%' + term.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+  const rows = await query(
+    `SELECT ${LIST_COLUMNS} FROM articles a
+      WHERE a.title LIKE ?
+      ORDER BY a.published_at DESC LIMIT ?`,
+    [like, limit]
+  );
+  return rows.map(listItem);
+};
+
+const DESCRIPTION_MAX = 200;
+export const describeText = (excerpt, bodyText) => {
+  const text = (excerpt || bodyText || '').replace(/\s+/g, ' ').trim();
+  return text.length <= DESCRIPTION_MAX ? text : text.slice(0, DESCRIPTION_MAX).replace(/\s+\S*$/, '') + '…';
+};
+
+export const articleBySlug = async (slug) => {
+  const rows = await query(
+    `SELECT a.id, a.sanity_id, a.title, a.slug, a.excerpt, a.body_html, LEFT(a.body_text, 1000) AS body_start,
+            a.published_at, a.updated_at, a.main_image_alt, a.main_image_caption,
+            i.url AS img_url, i.width AS img_width, i.height AS img_height
+       FROM articles a LEFT JOIN images i ON i.id = a.main_image_id
+      WHERE a.slug = ? LIMIT 1`,
+    [slug]
+  );
+  if (!rows.length) return null;
+  const r = rows[0];
+  const [cats, authors] = await Promise.all([
+    query(
+      `SELECT c.title FROM article_categories ac JOIN categories c ON c.id = ac.category_id
+        WHERE ac.article_id = ? ORDER BY ac.position`,
+      [r.id]
+    ),
+    query(
+      `SELECT au.name FROM article_authors aa JOIN authors au ON au.id = aa.author_id
+        WHERE aa.article_id = ? ORDER BY aa.position`,
+      [r.id]
+    ),
+  ]);
+  return {
+    _id: r.sanity_id,
+    title: r.title,
+    slug: r.slug,
+    publishedAt: toIso(r.published_at),
+    updatedAt: toIso(r.updated_at),
+    excerpt: r.excerpt || '',
+    description: describeText(r.excerpt, r.body_start),
+    bodyHtml: r.body_html,
+    mainImage: r.img_url
+      ? { url: r.img_url, width: r.img_width, height: r.img_height, alt: r.main_image_alt || '', caption: r.main_image_caption || '' }
+      : null,
+    categ: cats[0]?.title || null,
+    authors: authors.map((a) => a.name),
+    source: 'archive',
+  };
+};
+
+// Every slug, for the sitemap: [{ slug, updatedAt }], paged by id.
+export const allSlugs = async () => {
+  const out = [];
+  let last = 0;
+  for (;;) {
+    const rows = await query(
+      'SELECT id, slug, updated_at, published_at FROM articles WHERE id > ? ORDER BY id LIMIT 5000',
+      [last]
+    );
+    rows.forEach((r) => out.push({ slug: r.slug, updatedAt: toIso(r.updated_at || r.published_at) }));
+    if (rows.length < 5000) return out;
+    last = rows[rows.length - 1].id;
+  }
+};
+
+export const close = async () => {
+  if (pool) await pool.end();
+  pool = null;
+};

@@ -1,0 +1,82 @@
+// One place that reads articles from both sources:
+//   - Sanity: the live, editable articles
+//   - the archive (MariaDB, via /api/archive/*): older articles, including
+//     those no longer in Sanity
+// Callers get one list / one article and don't need to know where it came from.
+// An article in both sources is the same article (same _id); Sanity's copy wins.
+import Client from '../components/Client';
+
+const ARCHIVE_TIMEOUT_MS = 6000;
+
+// GET /api/archive/<path>; null when not found, the archive is not configured,
+// or anything fails - the site keeps working on Sanity alone.
+export const archiveFetch = async (path) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ARCHIVE_TIMEOUT_MS);
+  try {
+    const res = await fetch('/api/archive/' + path, {
+      headers: { accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (err) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const byNewest = (a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || '');
+
+// Merge two lists of { _id, slug, publishedAt, ... }: Sanity entries first,
+// archive entries only when their _id and slug are not already there.
+export const mergeLists = (sanity, archive) => {
+  const ids = new Set(sanity.map((p) => p._id));
+  const slugs = new Set(sanity.map((p) => p.slug));
+  const extra = (archive || []).filter((p) => !ids.has(p._id) && !slugs.has(p.slug));
+  return [...sanity.map((p) => ({ ...p, source: 'sanity' })), ...extra].sort(byNewest);
+};
+
+const SANITY_ARTICLE =
+  '*[_type == "post" && slug.current == $slug]{ _id, title, mainImage, publishedAt, "categ": categories[0]->title, body, excerpt}';
+
+// { source: 'sanity', ...sanity fields } | { source: 'archive', ...archive fields } | null
+export const getArticle = async (slug) => {
+  // ask both at once; the archive answer is only used if Sanity has nothing
+  const archive = archiveFetch('article/' + encodeURIComponent(slug));
+  const res = await Client.fetch(SANITY_ARTICLE, { slug });
+  if (res && res.length) return { ...res[0], source: 'sanity' };
+  const a = await archive;
+  return a && a._id ? a : null;
+};
+
+const LIST_FIELDS =
+  '{ _id, title, publishedAt, "categ": categories[0]->title, "authorName": authors[0].author->name, "slug": slug.current}';
+
+export const getArticlesBetween = async (start, end) => {
+  const params = new URLSearchParams({ start: start.toISOString(), end: end.toISOString() });
+  const [sanity, archive] = await Promise.all([
+    Client.fetch(
+      `*[_type == "post" && publishedAt >= $start && publishedAt < $end] | order(publishedAt desc) ${LIST_FIELDS}`,
+      { start: start.toISOString(), end: end.toISOString() }
+    ),
+    archiveFetch('day?' + params),
+  ]);
+  return mergeLists(sanity || [], archive);
+};
+
+export const SEARCH_LIMIT = 20;
+
+export const searchArticles = async (term) => {
+  const t = term.trim();
+  if (!t) return [];
+  const [sanity, archive] = await Promise.all([
+    Client.fetch(
+      `*[_type == "post" && defined(publishedAt) && title match $pattern] | order(publishedAt desc) ${LIST_FIELDS}[0...${SEARCH_LIMIT}]`,
+      { pattern: '*' + t + '*' }
+    ).catch(() => []),
+    archiveFetch('search?' + new URLSearchParams({ q: t })),
+  ]);
+  return mergeLists(sanity || [], archive).slice(0, SEARCH_LIMIT);
+};

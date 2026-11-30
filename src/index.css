@@ -281,3 +281,42 @@ textarea:focus {
   font-size: 0.9rem;
   text-align: right;
 }
+
+/* Archive (MariaDB) articles: images come as stored, so match the Sanity
+   article layout with CSS - main image cropped to 2:1, body images at most
+   450px tall with the caption bar under them, YouTube 16:9. Scoped to the
+   converter's HTML (wrapped in divs by ArchiveBody) so these rules never
+   reach FacebookEmbed's own <figure>. */
+.archive-main-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+.archive-body > div figure {
+  margin: 1rem auto;
+  max-width: max-content;
+}
+.archive-body > div figure img {
+  display: block;
+  max-width: 100%;
+  max-height: 450px;
+  width: auto;
+  height: auto;
+}
+.archive-body > div figcaption {
+  display: block;
+  padding: 0 4px;
+  background-color: #f5f5f5;
+  font-size: 0.9rem;
+}
+.archive-body > div figure.embed-youtube {
+  max-width: 100%;
+}
+.archive-body > div figure.embed-youtube iframe {
+  width: 640px;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border: 0;
+}
