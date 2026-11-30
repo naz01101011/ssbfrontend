@@ -401,18 +401,26 @@ export type ArchiveArticle = {
   updatedAt?: string | null;
   description?: string;
   bodyHtml?: string;
-  mainImage?: { url: string; width: number; height: number; alt?: string } | null;
+  // url/width/height: web-sized copy; og*: 1200x630 link-preview copy (JPEG), when present
+  mainImage?: { url: string; width: number; height: number; alt?: string; ogUrl?: string | null; ogWidth?: number | null; ogHeight?: number | null } | null;
   categ?: string | null;
   authors?: string[];
 };
 
 export const archiveApiPath = (slug: string): string => `/api/archive/article/${encodeURIComponent(slug)}`;
 
+// the image for link previews: the 1200x630 copy when there is one, else the web copy
+const previewImage = (a: ArchiveArticle): { url: string; width: number; height: number } | null => {
+  const m = a.mainImage;
+  if (!m) return null;
+  return m.ogUrl && m.ogWidth && m.ogHeight ? { url: m.ogUrl, width: m.ogWidth, height: m.ogHeight } : { url: m.url, width: m.width, height: m.height };
+};
+
 export const archiveArticleTags = (slug: string, a: ArchiveArticle): { title: string; tags: string } => {
   const title = (a.title ?? '').trim();
   const description = (a.description ?? '').trim();
   const url = articleUrl(slug);
-  const img = a.mainImage;
+  const img = previewImage(a);
   const t = [
     description && `<meta name="description" content="${escapeHtml(description)}" />`,
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
@@ -443,7 +451,7 @@ export const archiveJsonLd = (slug: string, a: ArchiveArticle): string => {
     mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl(slug) },
     headline: (a.title ?? '').trim().slice(0, 110),
     ...(description && { description }),
-    ...(a.mainImage && { image: [a.mainImage.url] }),
+    ...(a.mainImage && { image: [...new Set([a.mainImage.ogUrl, a.mainImage.url].filter(Boolean))] }),
     ...(a.publishedAt && { datePublished: a.publishedAt }),
     dateModified: a.updatedAt ?? a.publishedAt,
     author: authors.length
