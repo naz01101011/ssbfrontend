@@ -45,8 +45,14 @@ h6 {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Article text: serif, left-aligned (justified text left uneven word gaps,
-   worst on narrow phone lines). */
+/* Reading text is serif; headlines and interface stay Inter. Paragraphs are
+   left-aligned (justified text left uneven word gaps, worst on phones). */
+.main-story-excerpt p,
+.main-story-fill-clip p,
+.shortexcerpt {
+  font-family: var(--font-serif);
+}
+
 .article-body p,
 .article-body li {
   font-family: var(--font-serif);
