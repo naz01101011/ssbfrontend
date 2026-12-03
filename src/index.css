@@ -64,9 +64,15 @@ nav {
 }
 
 /* Header colour-theme switch (ThemeToggle) */
+.theme-toggle,
+.theme-toggle:hover,
+.theme-toggle:focus,
+.theme-toggle:active {
+  /* Materialize gives focused buttons a teal background */
+  background: transparent !important;
+}
 .theme-toggle {
   display: block;
-  background: none;
   border: 0;
   padding: 0 12px;
   cursor: pointer;
