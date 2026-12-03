@@ -2,6 +2,7 @@ import React from 'react';
 import {Link} from 'react-router-dom';
 import urlFor from '../components/ImgBuilder'
 import SerializeDate from '../serializers/SerializeDate'
+import LeadFill from './LeadFill'
 
 const NewsListItem = (props) => {
     // console.log(props.excerpt[0].children[0].text);
@@ -81,15 +82,16 @@ const NewsListItem = (props) => {
                 <li className='newslistitem'>
                     
                     <Link className='link' to={'/stiri/' + props.slug}>
-                        <div className='section row'>
+                        <div className='section row lead-row-m'>
                             <div className='col s12 m4'>
                                 <img className='responsive-img' width={400} height={400} loading='lazy' src={urlFor(props.image).width(400).height(400).fit('crop').crop('focalpoint').quality(30).url()} alt='' />
                             </div>
-                            <div className='col s12 m8'>
+                            <div className='col s12 m8 lead-col'>
                                     <span className='info grey lighten-4  deep-orange-text text-darken-1'>{SerializeDate(props.date)} <span className='grey'>{props.author}</span></span>
                                     
                                     <h5>{props.title}</h5>
                                     <p className='shortexcerpt'>{props.excerpt[0].children[0].text}</p>
+                                    <LeadFill paragraphs={props.lead} />
                             </div>
                         </div>
                     </Link>

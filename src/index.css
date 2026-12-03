@@ -174,6 +174,24 @@ nav {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--lh, 1.5em)), transparent);
 }
 
+/* Highlight (section 2) and image list items (section 3): when image and
+   text sit side by side, the text column stretches to the image height so
+   LeadFill can fill what is left under the chapeau. Stacked, it collapses. */
+.lead-col {
+  display: flex;
+  flex-direction: column;
+}
+@media only screen and (min-width: 601px) {
+  .lead-row-m {
+    display: flex;
+  }
+}
+@media only screen and (min-width: 993px) {
+  .lead-row-l {
+    display: flex;
+  }
+}
+
 .main-story-fill-clip p {
   margin: 0 0 var(--lh, 1.5em) 0;
 }

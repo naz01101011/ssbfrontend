@@ -1,9 +1,10 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import LatestNews from '../components/LatestNews';
 import Highlight from '../components/HighlightNews';
 import NewsList from '../components/NewsList';
 import Client from '../components/Client';
 import SideBar from '../components/SideBar';
+import {useLeadParagraphsMap} from '../components/LeadFill';
 import { Helmet } from 'react-helmet-async';
 
 const Home = () => {
@@ -16,6 +17,12 @@ const Home = () => {
     const [loaded, setLoaded] = useState(false);
     const [hasError, setHasError] = useState(false);
     const [error, setError] = useState('');
+    // Opening paragraphs for the highlight and the list (one query)
+    const leadPosts = useMemo(
+        () => (loaded ? [...highlightNewsData, ...blogListData] : []),
+        [loaded, highlightNewsData, blogListData]
+    );
+    const leads = useLeadParagraphsMap(leadPosts);
 
     useEffect(() => {
 
@@ -73,11 +80,11 @@ const Home = () => {
             {loaded ? (
                 <div>
                     <LatestNews data={latestNewsData} pinned={pinnedPost}/>
-                    <Highlight data={highlightNewsData}/>
+                    <Highlight data={highlightNewsData} leads={leads}/>
 
                     <div className='container section row'>
                         <div className='col s12 m8'>
-                            <NewsList list={blogListData} images='true' excerpt='true'/>
+                            <NewsList list={blogListData} images='true' excerpt='true' leads={leads}/>
                         </div>
                         <div className='col s12 m4'>
                             <SideBar list={olderArticles}/>
