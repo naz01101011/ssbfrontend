@@ -63,6 +63,22 @@ nav {
   box-shadow: none !important;
 }
 
+/* Header colour-theme switch (ThemeToggle) */
+.theme-toggle {
+  display: block;
+  background: none;
+  border: 0;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  color: var(--accent-main) !important;
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent-main);
+  outline-offset: -6px;
+}
+
 .newslistitem {
   list-style: none;
 }
