@@ -255,6 +255,12 @@ textarea:focus {
   margin-bottom: 1em !important;
 }
 
+/* Month names capitalised ("Decembrie 2026"); Romanian locale gives lower case */
+.react-calendar__navigation__label,
+.react-calendar__year-view__months__month {
+  text-transform: capitalize;
+}
+
 .react-calendar__month-view__days__day--weekend {
   color: var(--accent-main) !important;
 }
