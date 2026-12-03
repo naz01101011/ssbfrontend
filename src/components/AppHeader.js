@@ -1,6 +1,7 @@
 import React from 'react';
 import {Link} from 'react-router-dom';
 import SearchBox from './SearchBox';
+import ThemeToggle from './ThemeToggle';
 import AdsLeaderboard from '../components/AdsLeaderboard';
 
 
@@ -11,6 +12,10 @@ const AppHeader = (props) => {
                 <div className="nav-wrapper grey lighten-4">
                   <div className='container'>
                       <Link className="brand-logo deep-orange-text text-darken-1" to='/' >știri<span style={{color:"grey"}}>de</span>Sibiu<span style={{color:"grey"}}>.ro</span></Link>
+                      {/* Always visible (also on phones), so it sits outside the hidden menu */}
+                      <ul className="right">
+                          <li><ThemeToggle /></li>
+                      </ul>
                       <ul id="nav-mobile" className="right hide-on-med-and-down">
                           <li><SearchBox /></li>
                           <li>

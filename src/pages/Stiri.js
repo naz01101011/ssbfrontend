@@ -5,6 +5,7 @@ import SideBar from "../components/SideBar";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { Helmet } from 'react-helmet-async';
+import { formatDay } from '../serializers/SerializeDate';
 
 const Stiri = () => {
   const [archive, setArchive] = useState([]);
@@ -53,8 +54,7 @@ const Stiri = () => {
           <div className="row section">
             <div className="col s12 m8">
               <h1 className="title-h4">
-                Știri publicate în data de {('0' + value.getDate()).slice(-2)}.
-                {('0' + (value.getMonth()+1)).slice(-2)}.{value.getFullYear()}
+                Știri publicate în data de {formatDay(value)}
               </h1>
               <NewsList list={archive} images="false" />
             </div>

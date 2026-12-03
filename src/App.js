@@ -90,15 +90,15 @@ function App() {
           declineButtonText="Refuz"
           onAccept={() => setConsent(true)}
           onDecline={() => setConsent(false)}
-          style={{ color: "#888", background: "#FFF", border: "2px solid #888", borderRadius: "10px", margin: "10px", width: "auto", right: "0", left: "auto" }}
+          style={{ color: "var(--banner-fg, #888)", background: "var(--banner-bg, #FFF)", border: "2px solid #888", borderRadius: "10px", margin: "10px", width: "auto", right: "0", left: "auto" }}
           buttonStyle={{
             background: "#f4511e",
             color: "#fff",
             fontSize: "13px"
           }}
           declineButtonStyle={{
-            background: "#fff",
-            color: "#888",
+            background: "var(--banner-bg, #fff)",
+            color: "var(--banner-fg, #888)",
             border: "1px solid #888",
             fontSize: "13px"
           }}

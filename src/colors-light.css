@@ -3,6 +3,7 @@
   --accent-secondary: ;
   --title-color: #333333;
   --body-color: ;
+  --surface: #f5f5f5;
   --calendar-tile-active-bg: var(--accent-main);
   --calendar-tile-active-fg: #ffffff;
   --calendar-tile-now-bg: #ececec;

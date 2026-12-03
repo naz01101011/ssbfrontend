@@ -1,8 +1,15 @@
 @import url("colors-light.css");
+@import url("colors-dark.css");
+
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+}
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "IBM Plex Sans", sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -33,16 +40,24 @@ h5,
 h6 {
   color: var(--title-color);
   font-weight: bold !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-    "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-    sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-p {
-  text-align: justify;
-  text-justify: inter-word;
+/* Reading text is serif; headlines and interface stay Inter. Paragraphs are
+   left-aligned (justified text left uneven word gaps, worst on phones). */
+.main-story-excerpt p,
+.main-story-fill-clip p,
+.shortexcerpt {
+  font-family: var(--font-serif);
+}
+
+.article-body p,
+.article-body li {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.6;
 }
 
 a:hover {
@@ -54,6 +69,28 @@ nav {
   box-shadow: none !important;
 }
 
+/* Header colour-theme switch (ThemeToggle) */
+.theme-toggle,
+.theme-toggle:hover,
+.theme-toggle:focus,
+.theme-toggle:active {
+  /* Materialize gives focused buttons a teal background */
+  background: transparent !important;
+}
+.theme-toggle {
+  display: block;
+  border: 0;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  color: var(--accent-main) !important;
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent-main);
+  outline-offset: -6px;
+}
+
 .newslistitem {
   list-style: none;
 }
@@ -63,9 +100,7 @@ nav {
 }
 
 .brand-logo {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-    "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-    sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -139,6 +174,30 @@ nav {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--lh, 1.5em)), transparent);
 }
 
+/* Section 2 (highlight) title: a step smaller than the main story's */
+.highlight-title {
+  font-size: 2.28rem;
+  line-height: 110%;
+}
+
+/* Highlight (section 2) and image list items (section 3): when image and
+   text sit side by side, the text column stretches to the image height so
+   LeadFill can fill what is left under the chapeau. Stacked, it collapses. */
+.lead-col {
+  display: flex;
+  flex-direction: column;
+}
+@media only screen and (min-width: 601px) {
+  .lead-row-m {
+    display: flex;
+  }
+}
+@media only screen and (min-width: 993px) {
+  .lead-row-l {
+    display: flex;
+  }
+}
+
 .main-story-fill-clip p {
   margin: 0 0 var(--lh, 1.5em) 0;
 }
@@ -196,6 +255,12 @@ textarea:focus {
   margin-bottom: 1em !important;
 }
 
+/* Month names capitalised ("Decembrie 2026"); Romanian locale gives lower case */
+.react-calendar__navigation__label,
+.react-calendar__year-view__months__month {
+  text-transform: capitalize;
+}
+
 .react-calendar__month-view__days__day--weekend {
   color: var(--accent-main) !important;
 }
@@ -221,6 +286,10 @@ textarea:focus {
 @media only screen and (min-width: 992px) {
   p {
     font-size: 1.3em;
+  }
+  .article-body p,
+  .article-body li {
+    font-size: 19.5px;
   }
 }
 
@@ -264,7 +333,7 @@ textarea:focus {
   position: relative;
   overflow: hidden;
   aspect-ratio: 16 / 9;
-  background: #f5f5f5;
+  background: var(--surface);
 }
 .fb-embed__frame--sized {
   aspect-ratio: auto;
@@ -307,7 +376,7 @@ textarea:focus {
 .archive-body > div figcaption {
   display: block;
   padding: 0 4px;
-  background-color: #f5f5f5;
+  background-color: var(--surface);
   font-size: 0.9rem;
 }
 .archive-body > div figure.embed-youtube {
