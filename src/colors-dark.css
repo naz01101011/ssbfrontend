@@ -1,0 +1,86 @@
+/* Dark theme: follows the reader's system setting (phone / computer).
+   Warm, softened palette - not pure white on black - so long articles are
+   easier on the eyes. Text on background is ~12.4:1 (WCAG AAA is 7:1).
+
+   Materialize colours come from !important utility classes (grey lighten-4,
+   deep-orange-text ...) loaded after this file, hence html + !important. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #1f1d1a;
+    --surface: #292622;   /* replaces grey lighten-4 (#f5f5f5) */
+    --surface-2: #302c28; /* grey lighten-3 */
+    --surface-3: #38342f; /* grey lighten-2, hovers */
+    --text: #e6dccb;
+    --text-muted: #ab9f8e;
+    --title-color: #efe5d3;
+    --accent-text: #ff9466; /* orange text, lighter than the brand orange for contrast */
+    --border: #3d3934;
+    --calendar-tile-now-bg: var(--surface-3);
+    --calendar-tile-now-fg: var(--title-color);
+    --banner-bg: var(--surface);
+    --banner-fg: var(--text-muted);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  a {
+    color: inherit;
+  }
+  .article-body a {
+    color: var(--accent-text);
+  }
+
+  html .grey.lighten-4 {
+    background-color: var(--surface) !important;
+  }
+  html .grey.lighten-3 {
+    background-color: var(--surface-2) !important;
+  }
+  html .grey.lighten-2 {
+    background-color: var(--surface-3) !important;
+  }
+
+  html .grey-text.text-darken-2,
+  html .text-darken-1:not(.deep-orange-text),
+  html .black-text {
+    color: var(--text-muted) !important;
+  }
+  html .deep-orange-text,
+  html .orange-text.text-darken-4 {
+    color: var(--accent-text) !important;
+  }
+
+  input,
+  textarea {
+    color: var(--text) !important;
+  }
+
+  .react-calendar {
+    background: var(--surface) !important;
+    color: var(--text);
+    border-color: var(--border) !important;
+  }
+  .react-calendar button {
+    color: var(--text);
+  }
+  .react-calendar__month-view__days__day--neighboringMonth {
+    color: var(--text-muted) !important;
+    opacity: 0.6;
+  }
+  .react-calendar__tile:enabled:hover,
+  .react-calendar__tile:enabled:focus,
+  .react-calendar__navigation button:enabled:hover,
+  .react-calendar__navigation button:enabled:focus,
+  .react-calendar__navigation button:disabled {
+    background: var(--surface-3) !important;
+  }
+
+  /* Photos slightly dimmed so they don't glare against the dark page */
+  img {
+    filter: brightness(0.92);
+  }
+}
