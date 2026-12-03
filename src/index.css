@@ -1,8 +1,14 @@
 @import url("colors-light.css");
 
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "IBM Plex Sans", sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -33,16 +39,18 @@ h5,
 h6 {
   color: var(--title-color);
   font-weight: bold !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-    "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-    sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-p {
-  text-align: justify;
-  text-justify: inter-word;
+/* Article text: serif, left-aligned (justified text left uneven word gaps,
+   worst on narrow phone lines). */
+.article-body p,
+.article-body li {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.6;
 }
 
 a:hover {
@@ -63,9 +71,7 @@ nav {
 }
 
 .brand-logo {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-    "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-    sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -221,6 +227,10 @@ textarea:focus {
 @media only screen and (min-width: 992px) {
   p {
     font-size: 1.3em;
+  }
+  .article-body p,
+  .article-body li {
+    font-size: 19.5px;
   }
 }
 

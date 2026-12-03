@@ -185,11 +185,13 @@ const Article = (props) => {
 
                                 <AdsLeaderboard position='mid-leaderboard' googleads='true'/>
 
-                                {isArchive ? (
-                                    <ArchiveBody html={bodyHtml} />
-                                ) : (
-                                    <BlockContent blocks={body} serializers={serializers} />
-                                )}
+                                <div className='article-body'>
+                                    {isArchive ? (
+                                        <ArchiveBody html={bodyHtml} />
+                                    ) : (
+                                        <BlockContent blocks={body} serializers={serializers} />
+                                    )}
+                                </div>
                             </div>
                             <div className='col s12 m4'>
                                 <SideBar />
