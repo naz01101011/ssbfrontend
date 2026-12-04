@@ -24,7 +24,10 @@ const sanity = (result: unknown) => (async () => new Response(JSON.stringify({ r
 const req = (path: string) => new Request('https://www.stiridesibiu.ro' + path);
 
 test('config: only the listed paths, edge caching on', () => {
-  assert.deepEqual(config.path, ['/', '/stiri', '/stiri/*', '/arhiva', '/arhiva/*', '/contact', '/cookies', '/confidentialitate']);
+  assert.deepEqual(config.path, [
+    '/', '/stiri', '/stiri/*', '/arhiva', '/arhiva/*', '/contact', '/cookies', '/confidentialitate',
+    '/despre-noi', '/echipa', '/politica-editoriala',
+  ]);
   assert.equal(config.cache, 'manual');
 });
 
@@ -568,5 +571,67 @@ test('handler: dates that are not pages -> 404, nothing fetched', async () => {
       assert.ok((await res.text()).includes('Pagină negăsită'), p);
     }
     assert.equal(seen.length, 0);
+  });
+});
+
+// ---- Newsroom pages ----
+
+const PARA = (text: string) => ({ _type: 'block', style: 'normal', children: [{ _type: 'span', text, marks: [] }], markDefs: [] });
+
+test('home: organization links its principles, corrections policy and masthead', () => {
+  const ld = JSON.parse(/<script type="application\/ld\+json"[^>]*>(.*)<\/script>/.exec(staticTags('/')!.tags)![1]);
+  const org = ld['@graph'].find((x: { '@type': string }) => x['@type'] === 'NewsMediaOrganization');
+  assert.equal(org.publishingPrinciples, 'https://www.stiridesibiu.ro/politica-editoriala');
+  assert.equal(org.correctionsPolicy, 'https://www.stiridesibiu.ro/politica-editoriala');
+  assert.equal(org.masthead, 'https://www.stiridesibiu.ro/echipa');
+});
+
+test('handler: /despre-noi with its text from Sanity, cached an hour', async () => {
+  const seen: string[] = [];
+  const f = (async (u: RequestInfo | URL) => { seen.push(String(u)); return new Response(JSON.stringify({ result: { title: 'Despre noi', body: [PARA('Suntem o redacție locală & independentă.')] } })); }) as typeof fetch;
+  await withFetch(f, async () => {
+    const res = await handler(req('/despre-noi'), ctx());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(html.includes('<title data-edge="1">Despre noi – Știri de Sibiu</title>'));
+    assert.ok(html.includes('rel="canonical" href="https://www.stiridesibiu.ro/despre-noi"'));
+    assert.ok(html.includes('<div id="root"><article class="sr-only"><h1>Despre noi</h1><p>Suntem o redacție locală &amp; independentă.</p></article></div>'));
+    assert.match(res.headers.get('netlify-cdn-cache-control')!, /s-maxage=3600$/);
+    assert.equal(decodeURIComponent(new URL(seen[0]).searchParams.get('$slug')!), '"despre-noi"');
+  });
+});
+
+test('handler: a text page not yet written in Sanity -> 404; trailing slash is the same page', async () => {
+  await withFetch(sanity(null), async () => {
+    const res = await handler(req('/politica-editoriala/'), ctx());
+    assert.equal(res.status, 404);
+    assert.ok((await res.text()).includes('name="robots" content="noindex"'));
+  });
+});
+
+test('handler: /echipa lists the team with Person structured data', async () => {
+  const team = [{ name: ' Cristiana Fota ', role: 'Redactor', slug: 'cristiana-fota', bio: [PARA('Scrie despre administrație.')], image: { asset: { _ref: REF } } }];
+  await withFetch(sanity(team), async () => {
+    const res = await handler(req('/echipa'), ctx());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(html.includes('<section><h2>Cristiana Fota</h2><p>Redactor</p><p>Scrie despre administrație.</p></section>'));
+    assert.ok(!html.includes('noindex'));
+    const ld = JSON.parse(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/.exec(html)![1]);
+    assert.equal(ld['@type'], 'ProfilePage');
+    const person = ld.mainEntity.itemListElement[0].item;
+    assert.deepEqual(
+      { name: person.name, jobTitle: person.jobTitle, description: person.description, worksFor: person.worksFor },
+      { name: 'Cristiana Fota', jobTitle: 'Redactor', description: 'Scrie despre administrație.', worksFor: { '@id': 'https://www.stiridesibiu.ro/#organization' } }
+    );
+    assert.ok(person.image.startsWith('https://cdn.sanity.io/images/w58sh5v7/production/'));
+  });
+});
+
+test('handler: nobody on the team page yet -> noindex, no structured data', async () => {
+  await withFetch(sanity([]), async () => {
+    const html = await (await handler(req('/echipa'), ctx())).text();
+    assert.ok(html.includes('name="robots" content="noindex"'));
+    assert.ok(!html.includes('ProfilePage'));
   });
 });

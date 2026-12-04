@@ -7,6 +7,8 @@
 //  - /arhiva, /arhiva/YYYY/MM, /arhiva/YYYY/MM/DD: title, description,
 //    canonical and real links to the months / days / articles (Sanity and the
 //    archive, merged); a 404 for a date that is not a page
+//  - /despre-noi, /politica-editoriala (text from Sanity; 404 until it
+//    exists) and /echipa (the team, with Person structured data)
 //  - /, /stiri, /contact, /cookies, /confidentialitate: their title,
 //    description, canonical and Open Graph tags; the home page also gets the
 //    latest headlines as links, and organization structured data
@@ -19,7 +21,7 @@
 //  - any error falls back to the plain shell, never to an error page
 //  - every invocation logs one line (Netlify > Cloud compute > Edge Function
 //    logs), so invocations can be counted without the billing page
-import type { ArchiveArticle, ArchivePage, ListItem, SanityPost } from './lib/meta.ts';
+import type { ArchiveArticle, ArchivePage, ListItem, NewsroomDoc, SanityPost, TeamMember } from './lib/meta.ts';
 import { parseArchivePath, rangeOf } from '../../src/archiveDates.mjs';
 import {
   archiveApiPath,
@@ -28,6 +30,13 @@ import {
   archiveTags,
   mergeArchiveLists,
   archiveListMarkup,
+  isNewsroomPath,
+  newsroomPageUrl,
+  newsroomTags,
+  newsroomTextMarkup,
+  teamMarkup,
+  teamStructuredData,
+  teamUrl,
   archiveArticleTags,
   archiveRootMarkup,
   articleRootMarkup,
@@ -51,6 +60,7 @@ const NOT_FOUND_TTL = 5 * 60; // short, so a newly published article appears qui
 const HOME_TTL = 5 * 60; // headlines change through the day
 const HOME_FALLBACK_TTL = 60; // Sanity was unreachable: try again soon
 const STATIC_TTL = 24 * 60 * 60; // changes only with a deploy, which clears the cache
+const NEWSROOM_TTL = 60 * 60; // edited rarely, in the studio
 const ARCHIVE_PAGE_TTL = 7 * 24 * 60 * 60; // a day or month that is over hardly changes
 const SANITY_TIMEOUT_MS = 2500;
 
@@ -136,6 +146,32 @@ const archivePage = async (request: Request, html: string, pathname: string, ms:
   return respond(injectIntoRoot(injectIntoShell(html, title, tags), archiveListMarkup(page, articles, now)), 200, ttl);
 };
 
+const newsroomPage = async (html: string, path: string, ms: () => string): Promise<Response> => {
+  try {
+    if (path === '/echipa') {
+      const team: TeamMember[] = ((await fetchJson(teamUrl())) ?? []).filter((m: TeamMember) => m?.name?.trim());
+      const { title, tags } = newsroomTags(path, team.length === 0);
+      const head = team.length ? `${tags}\n    ${teamStructuredData(team)}` : tags;
+      console.log(`page-meta 200 ${ms()} ${path} ${team.length} members`);
+      return respond(injectIntoRoot(injectIntoShell(html, title, head), team.length ? teamMarkup(team) : ''), 200, NEWSROOM_TTL);
+    }
+    const doc: NewsroomDoc | null = await fetchJson(newsroomPageUrl(path));
+    if (!doc || !doc.title) {
+      const { title, tags } = notFoundTags('Pagină negăsită – Știri de Sibiu');
+      console.log(`page-meta 404 ${ms()} ${path} (no text in Sanity yet)`);
+      return respond(injectIntoShell(html, title, tags), 404, NOT_FOUND_TTL);
+    }
+    const { title, tags } = newsroomTags(path);
+    console.log(`page-meta 200 ${ms()} ${path}`);
+    return respond(injectIntoRoot(injectIntoShell(html, title, tags), newsroomTextMarkup(doc)), 200, NEWSROOM_TTL);
+  } catch (err) {
+    // tags only, and not for long
+    console.error(`page-meta ${path} failed ${ms()}:`, err);
+    const { title, tags } = newsroomTags(path);
+    return respond(injectIntoShell(html, title, tags), 200, HOME_FALLBACK_TTL);
+  }
+};
+
 export default async (request: Request, context: Context): Promise<Response> => {
   const started = Date.now();
   const ms = () => `${Date.now() - started}ms`;
@@ -149,6 +185,11 @@ export default async (request: Request, context: Context): Promise<Response> => 
 
   try {
     const pathname = new URL(request.url).pathname;
+
+    const bare = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+    if (isNewsroomPath(bare)) {
+      return await newsroomPage(html, bare, ms);
+    }
 
     if (pathname === '/arhiva' || pathname.startsWith('/arhiva/')) {
       return await archivePage(request, html, pathname, ms);
@@ -224,6 +265,9 @@ export default async (request: Request, context: Context): Promise<Response> => 
 };
 
 export const config = {
-  path: ['/', '/stiri', '/stiri/*', '/arhiva', '/arhiva/*', '/contact', '/cookies', '/confidentialitate'],
+  path: [
+    '/', '/stiri', '/stiri/*', '/arhiva', '/arhiva/*', '/contact', '/cookies', '/confidentialitate',
+    '/despre-noi', '/echipa', '/politica-editoriala',
+  ],
   cache: 'manual',
 };
