@@ -315,7 +315,7 @@ textarea:focus {
   margin: 1.6rem 0 .656rem 0;
 }
 
-/* The browsable archive (src/pages/Arhiva.js) */
+/* The browsable archive (src/pages/Arhiva.jsx) */
 .archive-nav {
   margin: 0 0 1rem 0;
 }

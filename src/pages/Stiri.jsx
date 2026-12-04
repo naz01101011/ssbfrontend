@@ -8,7 +8,7 @@ import { ArchiveCalendar } from "./Arhiva";
 import { dayPath, rangeOf, today } from "../archiveDates.mjs";
 
 // Today's articles (a day in Romania). Other days have their own pages,
-// /arhiva/YYYY/MM/DD (src/pages/Arhiva.js); the calendar opens them.
+// /arhiva/YYYY/MM/DD (src/pages/Arhiva.jsx); the calendar opens them.
 const Stiri = () => {
   const [archive, setArchive] = useState([]);
   const [loaded, setLoaded] = useState(false);

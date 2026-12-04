@@ -67,7 +67,7 @@ const Privacy = (props) => {
             </Helmet>
                 {loaded ? (
                     <div>  
-                      <span><Link to='/'>Știri de Sibiu</Link> > Confidentialitate</span>
+                      <span><Link to='/'>Știri de Sibiu</Link> › Confidențialitate</span>
                         <h1 className='title-h3'>{title}</h1>
                         
                         <div className='row section'>

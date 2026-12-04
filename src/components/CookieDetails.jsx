@@ -2,7 +2,7 @@ import React from 'react';
 import { reopenConsent } from '../consent';
 
 // Describes what the code in this repository actually does with cookies and
-// third-party scripts. Keep in sync with src/consent.js and src/App.js.
+// third-party scripts. Keep in sync with src/consent.js and src/App.jsx.
 const CookieDetails = () => (
     <div className='section'>
         <h4>Ce se încarcă pe acest site și când</h4>

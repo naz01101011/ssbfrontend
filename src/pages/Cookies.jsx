@@ -67,7 +67,7 @@ const Cookies = (props) => {
             </Helmet>
                 {loaded ? (
                     <div>  
-                      <span><Link to='/'>Știri de Sibiu</Link> > Cookies</span>
+                      <span><Link to='/'>Știri de Sibiu</Link> › Cookies</span>
                         <h1 className='title-h3'>{title}</h1>
                         
                         <div className='row section'>

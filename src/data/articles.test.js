@@ -1,6 +1,7 @@
+import { vi } from 'vitest';
 import { mergeLists } from './articles';
 
-jest.mock('../components/Client', () => ({ fetch: jest.fn() }));
+vi.mock('../components/Client', () => ({ default: { fetch: vi.fn() } }));
 
 const s = (id, slug, at) => ({ _id: id, slug, publishedAt: at });
 

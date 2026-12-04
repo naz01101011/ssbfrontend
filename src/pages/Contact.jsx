@@ -14,7 +14,7 @@ const Contact = () => {
                     <link rel="canonical" href="https://www.stiridesibiu.ro/contact" />
             </Helmet>
             <div className='section'>
-                <span><Link to='/'>Știri de Sibiu</Link> > Contact</span>
+                <span><Link to='/'>Știri de Sibiu</Link> › Contact</span>
                 <h1 className='title-h3'>Contactează-ne aici</h1>
                 <div className='row'>
                     <div className='col s12 m8'>
