@@ -33,7 +33,7 @@ test('STATIC_PAGES match the <Helmet> of each page, so the HTML and the app agre
     '/': 'Home', '/stiri': 'Stiri', '/contact': 'Contact', '/cookies': 'Cookies', '/confidentialitate': 'Privacy',
   };
   for (const [path, file] of Object.entries(files)) {
-    const src = fs.readFileSync(new URL(`../../../src/pages/${file}.js`, import.meta.url), 'utf8');
+    const src = fs.readFileSync(new URL(`../../../src/pages/${file}.jsx`, import.meta.url), 'utf8');
     const get = (re: RegExp) => re.exec(src)?.[1];
     assert.equal(get(/<title>([^<]*)<\/title>/), STATIC_PAGES[path].title, `${file} title`);
     assert.equal(get(/name="description" content="([^"]*)"/), STATIC_PAGES[path].description, `${file} description`);

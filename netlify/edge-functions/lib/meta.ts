@@ -147,7 +147,7 @@ export const sanityUrl = (slug: string): string => {
 
 export type StaticPage = { title: string; description: string; canonical: string };
 
-// Must match the <Helmet> in the matching src/pages/*.js; meta.test.ts checks.
+// Must match the <Helmet> in the matching src/pages/*.jsx; meta.test.ts checks.
 export const STATIC_PAGES: Record<string, StaticPage> = {
   '/': {
     title: 'Știri de Sibiu – știri locale din județul Sibiu',

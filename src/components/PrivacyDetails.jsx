@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 const li = { listStyleType: 'initial', margin: '0.5em 0' };
 
 // Describes the personal data this website's code handles. Keep in sync with
-// src/consent.js, src/components/ContactForm.js and the cookies page.
+// src/consent.js, src/components/ContactForm.jsx and the cookies page.
 const PrivacyDetails = () => (
     <div className='section'>
         <h4>Date prelucrate prin acest site web</h4>

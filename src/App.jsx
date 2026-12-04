@@ -1,15 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { BrowserRouter as Router, Switch, Route } from "react-router-dom";
 import AppHeader from "./components/AppHeader";
 import Home from "./pages/Home";
-import Stiri from "./pages/Stiri";
-import Contact from "./pages/Contact";
-import Privacy from "./pages/Privacy";
-import Cookies from "./pages/Cookies";
 import Article from "./pages/Article";
-import Search from "./pages/Search";
 import NotFound from "./pages/NotFound";
-import Arhiva from "./pages/Arhiva";
 import AdsContext from "./context/AdsContext";
 import Client from "./components/Client";
 import AppFooter from "./components/AppFooter";
@@ -19,10 +13,20 @@ import { hasTrackingConsent, initAnalytics, loadTracking } from "./consent";
 import { removeEdgeMeta, removeEdgeStructuredData } from "./edgeMeta";
 import { Link, useLocation } from "react-router-dom";
 
+// Visitors mostly land on the home page or an article; those are in the main
+// bundle. The other pages (and what only they use, like the calendar) load
+// when first opened.
+const Stiri = lazy(() => import("./pages/Stiri"));
+const Contact = lazy(() => import("./pages/Contact"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const Cookies = lazy(() => import("./pages/Cookies"));
+const Search = lazy(() => import("./pages/Search"));
+const Arhiva = lazy(() => import("./pages/Arhiva"));
+
 // The edge function puts a page's own tags into the HTML so crawlers see them.
 // Once the app has rendered its own, those must go, otherwise the page would
 // carry every tag twice. Articles clear them themselves when their data has
-// loaded (see Article.js); every other page's tags are in place from the first
+// loaded (see Article.jsx); every other page's tags are in place from the first
 // render. Navigating anywhere within the app always clears them.
 const ARTICLE_PATH = /^\/stiri\/[^/]+/;
 
@@ -71,6 +75,9 @@ function App() {
       <Router>
         <EdgeMetaCleanup />
         <AppHeader />
+        {/* while a page's code loads: an empty <main>, which keeps the
+            footer below the fold like any page that is still loading */}
+        <Suspense fallback={<main />}>
         <Switch>
           <Route exact path="/" component={Home} />
           <Route exact path="/contact" component={Contact} />
@@ -86,6 +93,7 @@ function App() {
           }}/>
           <Route component={NotFound} />
         </Switch>
+        </Suspense>
         <AppFooter />
         <CookieConsent
           location="bottom"

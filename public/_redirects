@@ -1,8 +1,8 @@
 # The app's pages. Everything else is served the app with status 404, so a
-# mistyped or made-up URL is not indexed as an empty page (src/pages/NotFound.js).
+# mistyped or made-up URL is not indexed as an empty page (src/pages/NotFound.jsx).
 # Static files (/static/*, /sitemap.xml, images, …) are served before these rules;
 # the archive API (/api/archive/*) is a function and is not affected.
-# Keep in sync with the <Route>s in src/App.js.
+# Keep in sync with the <Route>s in src/App.jsx.
 /stiri               /index.html   200
 /stiri/*             /index.html   200
 /arhiva              /index.html   200

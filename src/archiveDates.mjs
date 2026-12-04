@@ -1,6 +1,6 @@
 // The browsable archive: its URLs, the time range each page covers and the
 // page's title and description. Plain JavaScript with no dependencies, shared
-// by the app (src/pages/Arhiva.js) and the edge function
+// by the app (src/pages/Arhiva.jsx) and the edge function
 // (netlify/edge-functions/page-meta.ts), so crawlers and visitors get the
 // same page. Tests: src/archiveDates.test.mjs (`yarn test:edge`).
 //

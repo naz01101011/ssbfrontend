@@ -41,7 +41,7 @@ const Search = (props) => {
                 <meta name="robots" content="noindex" />
             </Helmet>
             <div>
-              <span><Link to='/'>Știri de Sibiu</Link> > Știri</span>
+              <span><Link to='/'>Știri de Sibiu</Link> › Căutare</span>
                 <div>
                     <h1 className='title-h3'>Rezultate</h1>
                     <h6>Ai căutat termenul: "{term}"</h6>
