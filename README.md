@@ -17,7 +17,8 @@ MariaDB (older articles, including ones no longer in Sanity; built with
 - `netlify/edge-functions/page-meta.ts` - for `/stiri/<slug>` it serves Sanity's
   article, else the archive's (metadata, structured data, crawler text); a real 404
   only when neither has it, and never a 404 when the archive can't be reached.
-- `scripts/generate-sitemap.js` - lists both (once each).
+- `netlify/functions/sitemap.mjs` - the sitemaps (`/sitemap.xml`, one file per year,
+  a Google News sitemap), built on request from both and cached on the CDN.
 - `src/components/ArchiveBody.js` - renders an archive article's stored HTML, with the
   site's own Facebook player for videos.
 
