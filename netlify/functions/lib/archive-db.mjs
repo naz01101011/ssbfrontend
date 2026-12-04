@@ -147,19 +147,15 @@ export const articleBySlug = async (slug) => {
   };
 };
 
-// Every slug, for the sitemap: [{ slug, updatedAt }], paged by id.
-export const allSlugs = async () => {
-  const out = [];
-  let last = 0;
-  for (;;) {
-    const rows = await query(
-      'SELECT id, slug, updated_at, published_at FROM articles WHERE id > ? ORDER BY id LIMIT 5000',
-      [last]
-    );
-    rows.forEach((r) => out.push({ slug: r.slug, updatedAt: toIso(r.updated_at || r.published_at) }));
-    if (rows.length < 5000) return out;
-    last = rows[rows.length - 1].id;
-  }
+// Slugs of the articles published in [start, end), for a year of the sitemap:
+// [{ _id, slug, updatedAt }]
+export const slugsBetween = async (start, end) => {
+  const rows = await query(
+    `SELECT sanity_id, slug, updated_at, published_at FROM articles
+      WHERE published_at >= ? AND published_at < ? ORDER BY published_at`,
+    [start, end]
+  );
+  return rows.map((r) => ({ _id: r.sanity_id, slug: r.slug, updatedAt: toIso(r.updated_at || r.published_at) }));
 };
 
 export const close = async () => {
