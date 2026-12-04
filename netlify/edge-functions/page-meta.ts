@@ -4,6 +4,9 @@
 //    tags, NewsArticle structured data and the article text itself - from
 //    Sanity, or else from the article archive (MariaDB, /api/archive/...);
 //    a real 404 only when neither has it
+//  - /arhiva, /arhiva/YYYY/MM, /arhiva/YYYY/MM/DD: title, description,
+//    canonical and real links to the months / days / articles (Sanity and the
+//    archive, merged); a 404 for a date that is not a page
 //  - /, /stiri, /contact, /cookies, /confidentialitate: their title,
 //    description, canonical and Open Graph tags; the home page also gets the
 //    latest headlines as links, and organization structured data
@@ -16,9 +19,15 @@
 //  - any error falls back to the plain shell, never to an error page
 //  - every invocation logs one line (Netlify > Cloud compute > Edge Function
 //    logs), so invocations can be counted without the billing page
-import type { ArchiveArticle, SanityPost } from './lib/meta.ts';
+import type { ArchiveArticle, ArchivePage, ListItem, SanityPost } from './lib/meta.ts';
+import { parseArchivePath, rangeOf } from '../../src/archiveDates.mjs';
 import {
   archiveApiPath,
+  archiveListApiPath,
+  archiveListUrl,
+  archiveTags,
+  mergeArchiveLists,
+  archiveListMarkup,
   archiveArticleTags,
   archiveRootMarkup,
   articleRootMarkup,
@@ -42,6 +51,7 @@ const NOT_FOUND_TTL = 5 * 60; // short, so a newly published article appears qui
 const HOME_TTL = 5 * 60; // headlines change through the day
 const HOME_FALLBACK_TTL = 60; // Sanity was unreachable: try again soon
 const STATIC_TTL = 24 * 60 * 60; // changes only with a deploy, which clears the cache
+const ARCHIVE_PAGE_TTL = 7 * 24 * 60 * 60; // a day or month that is over hardly changes
 const SANITY_TIMEOUT_MS = 2500;
 
 const respond = (html: string, status: number, ttl: number): Response =>
@@ -79,6 +89,53 @@ const fetchArchive = async (url: URL): Promise<ArchiveArticle | null | 'unavaila
   }
 };
 
+// The archive API's list of articles in [start, end); 'unavailable' on failure
+const fetchArchiveList = async (url: URL): Promise<ListItem[] | 'unavailable'> => {
+  try {
+    const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(SANITY_TIMEOUT_MS) });
+    if (!res.ok) return 'unavailable';
+    const list = await res.json();
+    return Array.isArray(list) ? list : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+};
+
+const archivePage = async (request: Request, html: string, pathname: string, ms: () => string): Promise<Response> => {
+  const now = new Date();
+  const page = parseArchivePath(pathname, now) as ArchivePage | null;
+  if (!page) {
+    const { title, tags } = notFoundTags('Pagină negăsită – Știri de Sibiu');
+    console.log(`page-meta 404 archive ${ms()} ${pathname.slice(0, 120)}`);
+    return respond(injectIntoShell(html, title, tags), 404, NOT_FOUND_TTL);
+  }
+  if (page.kind === 'index') {
+    const { title, tags } = archiveTags(page, false);
+    console.log(`page-meta 200 archive-index ${ms()}`);
+    return respond(injectIntoRoot(injectIntoShell(html, title, tags), archiveListMarkup(page, [], now)), 200, STATIC_TTL);
+  }
+
+  const { start, end } = rangeOf(page);
+  const archived = fetchArchiveList(new URL(archiveListApiPath(start, end), request.url));
+  let sanity: ListItem[];
+  try {
+    sanity = (await fetchJson(archiveListUrl(start, end))) ?? [];
+  } catch (err) {
+    // tags only, and not for long: the list would be incomplete
+    console.error(`page-meta archive list failed ${ms()}:`, err);
+    const { title, tags } = archiveTags(page, false);
+    return respond(injectIntoShell(html, title, tags), 200, HOME_FALLBACK_TTL);
+  }
+  const a = await archived;
+  const articles = mergeArchiveLists(sanity, a === 'unavailable' ? [] : a);
+  // the current day/month still changes; one that ended over a day ago hardly does
+  const settled = end.getTime() < now.getTime() - 24 * 60 * 60 * 1000;
+  const ttl = a === 'unavailable' ? HOME_FALLBACK_TTL : settled ? ARCHIVE_PAGE_TTL : HOME_TTL;
+  const { title, tags } = archiveTags(page, articles.length === 0);
+  console.log(`page-meta 200 archive-${page.kind} ${ms()} ${pathname} ${articles.length} articles${a === 'unavailable' ? ' (archive unavailable)' : ''}`);
+  return respond(injectIntoRoot(injectIntoShell(html, title, tags), archiveListMarkup(page, articles, now)), 200, ttl);
+};
+
 export default async (request: Request, context: Context): Promise<Response> => {
   const started = Date.now();
   const ms = () => `${Date.now() - started}ms`;
@@ -92,6 +149,10 @@ export default async (request: Request, context: Context): Promise<Response> => 
 
   try {
     const pathname = new URL(request.url).pathname;
+
+    if (pathname === '/arhiva' || pathname.startsWith('/arhiva/')) {
+      return await archivePage(request, html, pathname, ms);
+    }
 
     if (isArchivePath(pathname)) {
       console.log(`page-meta archive passthrough ${ms()}`);
@@ -163,6 +224,6 @@ export default async (request: Request, context: Context): Promise<Response> => 
 };
 
 export const config = {
-  path: ['/', '/stiri', '/stiri/*', '/contact', '/cookies', '/confidentialitate'],
+  path: ['/', '/stiri', '/stiri/*', '/arhiva', '/arhiva/*', '/contact', '/cookies', '/confidentialitate'],
   cache: 'manual',
 };

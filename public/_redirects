@@ -5,6 +5,8 @@
 # Keep in sync with the <Route>s in src/App.js.
 /stiri               /index.html   200
 /stiri/*             /index.html   200
+/arhiva              /index.html   200
+/arhiva/*            /index.html   200
 /contact             /index.html   200
 /cookies             /index.html   200
 /confidentialitate   /index.html   200

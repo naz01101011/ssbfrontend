@@ -69,7 +69,7 @@ export const articlesBetween = async (start, end) => {
   const rows = await query(
     `SELECT ${LIST_COLUMNS} FROM articles a
       WHERE a.published_at >= ? AND a.published_at < ?
-      ORDER BY a.published_at DESC LIMIT 500`,
+      ORDER BY a.published_at DESC LIMIT 1000`, // a whole month for /arhiva/YYYY/MM; the busiest had 462
     [start, end]
   );
   return rows.map(listItem);

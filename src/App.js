@@ -9,6 +9,7 @@ import Cookies from "./pages/Cookies";
 import Article from "./pages/Article";
 import Search from "./pages/Search";
 import NotFound from "./pages/NotFound";
+import Arhiva from "./pages/Arhiva";
 import AdsContext from "./context/AdsContext";
 import Client from "./components/Client";
 import AppFooter from "./components/AppFooter";
@@ -78,6 +79,7 @@ function App() {
           <Route exact path="/search" component={Search} />
           <Route exact path="/stiri/:article_slug" component={Article} />
           <Route exact path="/stiri" component={Stiri} />
+          <Route exact path={["/arhiva", "/arhiva/:y/:m", "/arhiva/:y/:m/:d"]} component={Arhiva} />
           <Route path='/sitemap' component={() => {
               window.location.href = 'https://sitemap.stiridesibiu.ro/sitemap';
               return null;

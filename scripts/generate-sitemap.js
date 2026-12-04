@@ -61,6 +61,10 @@ const write = (name, content) =>
 
 const main = async () => {
   const entries = STATIC_PAGES.map((loc) => ({ loc }));
+  // the archive's index and month pages (day pages are reached from those)
+  const { ARCHIVE_PATH, archiveYears, monthPath } = await import('../src/archiveDates.mjs');
+  entries.push({ loc: ARCHIVE_PATH });
+  archiveYears().forEach(({ months }) => months.forEach((m) => entries.push({ loc: monthPath(m) })));
   try {
     const posts = await fetchPosts();
     posts.forEach((p) =>

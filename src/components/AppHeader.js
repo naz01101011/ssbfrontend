@@ -22,7 +22,7 @@ const AppHeader = (props) => {
                               <Link className='grey-text text-darken-2' to='/' >Acasă</Link>
                           </li>
                           <li>
-                              <Link className='grey-text text-darken-2' to='/stiri' >Arhivă</Link>
+                              <Link className='grey-text text-darken-2' to='/arhiva' >Arhivă</Link>
                           </li>
                           <li>
                               <Link className='grey-text text-darken-2' to='/contact'>Contact</Link>

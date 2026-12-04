@@ -13,6 +13,7 @@ import YouTube from 'react-youtube';
 import FacebookEmbed, { isFacebookVideoUrl } from '../components/FacebookEmbed';
 import AdsLeaderboard from '../components/AdsLeaderboard';
 import { pageTitle, removeEdgeMeta } from '../edgeMeta';
+import { dayOf, dayPathOf, formatDay } from '../archiveDates.mjs';
 
 const Article = (props) => {
     const [hasError, setHasError] = useState(false);
@@ -21,6 +22,7 @@ const Article = (props) => {
     //const [id, setId] = useState('');
     const [title, setTitle] = useState('');
     const [date, setDate] = useState('');
+    const [publishedAt, setPublishedAt] = useState(null);
     const [cat, setCat] = useState('');
     const [img, setImg] = useState(null);
     const [articleUrl, setArticleUrl] = useState('');
@@ -54,6 +56,7 @@ const Article = (props) => {
                         setImg(a.mainImage)
                     }
                     setDate(SerializeDate(a.publishedAt))
+                    setPublishedAt(a.publishedAt || null)
                     setCat(a.categ)
                     setArticleUrl("https://www.stiridesibiu.ro/stiri/" + encodeURIComponent(slug))
                     setLoaded(true);
@@ -166,7 +169,10 @@ const Article = (props) => {
 
                 {loaded ? (
                     <div>
-                        <span><Link to='/'>Știri de Sibiu</Link> > Știri</span>
+                        <span>
+                            <Link to='/'>Știri de Sibiu</Link> › <Link to='/arhiva'>Arhivă</Link>
+                            {publishedAt && <> › <Link to={dayPathOf(publishedAt)}>{formatDay(dayOf(publishedAt))}</Link></>}
+                        </span>
                         <h1 className='title-h3'>{title}</h1>
 
                         <div className='row section'>
@@ -180,7 +186,7 @@ const Article = (props) => {
                                 )}
 
 
-                                <span className='info grey lighten-4  deep-orange-text text-darken-1'>{date} <span className='deep-orange darken-1'>{cat}</span></span>
+                                <span className='info grey lighten-4  deep-orange-text text-darken-1'>{publishedAt ? <Link className='deep-orange-text text-darken-1' to={dayPathOf(publishedAt)} title='Alte știri din aceeași zi'>{date}</Link> : date} <span className='deep-orange darken-1'>{cat}</span></span>
 
                                 <AdsLeaderboard position='mid-leaderboard' googleads='true'/>
 

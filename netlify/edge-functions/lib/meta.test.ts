@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import handler, { config } from '../page-meta.ts';
 import {
-  STATIC_PAGES, TITLE_MAX, TITLE_SUFFIX, archiveApiPath, archiveArticleTags, archiveRootMarkup, articleJsonLd, articleRootMarkup, articleTags, describe, escapeHtml, headlineMarkup, imageUrl, injectIntoRoot, injectIntoShell, isArchivePath, pageTitle, portableTextToHtml, slugFromPath, sanityUrl, staticTags,
+  STATIC_PAGES, TITLE_MAX, archiveListMarkup, archiveListUrl, archiveTags, mergeArchiveLists, TITLE_SUFFIX, archiveApiPath, archiveArticleTags, archiveRootMarkup, articleJsonLd, articleRootMarkup, articleTags, describe, escapeHtml, headlineMarkup, imageUrl, injectIntoRoot, injectIntoShell, isArchivePath, pageTitle, portableTextToHtml, slugFromPath, sanityUrl, staticTags,
 } from './meta.ts';
 
 const SHELL = '<!doctype html><html><head><title>Stiri de Sibiu</title></head><body><div id="root"></div></body></html>';
@@ -24,7 +24,7 @@ const sanity = (result: unknown) => (async () => new Response(JSON.stringify({ r
 const req = (path: string) => new Request('https://www.stiridesibiu.ro' + path);
 
 test('config: only the listed paths, edge caching on', () => {
-  assert.deepEqual(config.path, ['/', '/stiri', '/stiri/*', '/contact', '/cookies', '/confidentialitate']);
+  assert.deepEqual(config.path, ['/', '/stiri', '/stiri/*', '/arhiva', '/arhiva/*', '/contact', '/cookies', '/confidentialitate']);
   assert.equal(config.cache, 'manual');
 });
 
@@ -156,6 +156,9 @@ test('articleJsonLd: NewsArticle with images, dates, publisher; author falls bac
 test('articleRootMarkup: visually hidden article with the single h1 and the text', () => {
   const html = articleRootMarkup({ title: ' Titlu & co ', body: [para(span('Text'))] as never });
   assert.equal(html, '<article class="sr-only"><h1>Titlu &amp; co</h1><p>Text</p></article>');
+  // with a date: a link to that day in the archive (Romanian date)
+  const dated = articleRootMarkup({ title: 'T', publishedAt: '2024-01-01T22:30:00Z', body: [para(span('Text'))] as never });
+  assert.ok(dated.endsWith('<p><a href="/arhiva/2024/01/02">Alte știri din 2 ianuarie 2024</a></p></article>'));
 });
 
 test('injectIntoRoot', () => {
@@ -390,7 +393,7 @@ test('archiveArticleTags: without a preview copy, the web copy and its size are 
 });
 
 test('archiveRootMarkup: hidden article, escaped title, converter HTML as is', () => {
-  assert.equal(archiveRootMarkup(ARCHIVED), '<article class="sr-only"><h1>Știre &quot;veche&quot; &lt;din&gt; arhivă</h1><p>Text din arhivă</p></article>');
+  assert.equal(archiveRootMarkup(ARCHIVED), '<article class="sr-only"><h1>Știre &quot;veche&quot; &lt;din&gt; arhivă</h1><p>Text din arhivă</p><p><a href="/arhiva/2016/03/08">Alte știri din 8 martie 2016</a></p></article>');
 });
 
 test('handler: not in Sanity but in the archive -> 200 with the archive article', async () => {
@@ -437,5 +440,133 @@ test('handler: in both -> Sanity wins', async () => {
     assert.equal(res.status, 200);
     assert.ok(html.includes('<title data-edge="1">Din Sanity – Știri de Sibiu</title>'));
     assert.ok(!html.includes('Text din arhivă'));
+  });
+});
+
+// ---- The browsable archive ----
+
+// Answers Sanity's list query with `sanityList` and the archive API with
+// `archiveList` (or a status code); records the URLs asked for
+const archiveFetch = (sanityList: unknown, archiveList: unknown | number, seen: string[] = []) =>
+  (async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    seen.push(url);
+    if (url.includes('/api/archive/')) {
+      return typeof archiveList === 'number' ? new Response('', { status: archiveList }) : new Response(JSON.stringify(archiveList));
+    }
+    if (sanityList === 'fail') return new Response('', { status: 500 });
+    return new Response(JSON.stringify({ result: sanityList }));
+  }) as typeof fetch;
+
+test('mergeArchiveLists: Sanity wins on _id or slug, newest first, incomplete entries dropped', () => {
+  const merged = mergeArchiveLists(
+    [{ _id: 'a', title: 'A', slug: 'a', publishedAt: '2024-01-02T08:00:00Z' }, { _id: 'n', title: ' ', slug: 'n' }],
+    [
+      { _id: 'a', title: 'A vechi', slug: 'a', publishedAt: '2024-01-02T08:00:00Z' },
+      { _id: 'z', title: 'Alt id, același slug', slug: 'a' },
+      { _id: 'b', title: 'B', slug: 'b', publishedAt: '2024-01-02T09:00:00Z' },
+      { _id: 'c', title: 'C', publishedAt: '2024-01-02T10:00:00Z' },
+    ]
+  );
+  assert.deepEqual(merged.map((x) => x.title), ['B', 'A']);
+});
+
+test('archiveListUrl: the range as GROQ parameters', () => {
+  const u = new URL(archiveListUrl(new Date('2024-01-01T22:00:00Z'), new Date('2024-01-02T22:00:00Z')));
+  assert.equal(u.searchParams.get('$start'), '"2024-01-01T22:00:00.000Z"');
+  assert.ok(u.searchParams.get('query')!.includes('publishedAt >= $start && publishedAt < $end'));
+});
+
+test('archiveTags: noindex only when the page has no articles', () => {
+  const day = { kind: 'day', y: 2024, m: 1, d: 2 } as const;
+  assert.ok(!archiveTags(day, false).tags.includes('noindex'));
+  assert.ok(archiveTags(day, true).tags.includes('<meta data-edge="1" name="robots" content="noindex" />'));
+  assert.ok(archiveTags(day, false).tags.includes('rel="canonical" href="https://www.stiridesibiu.ro/arhiva/2024/01/02"'));
+  assert.equal(archiveTags(day, false).title, 'Știri din 2 ianuarie 2024 – Arhiva Știri de Sibiu');
+});
+
+test('archiveListMarkup: index, month grouped by day, day with neighbours', () => {
+  const now = new Date('2024-01-10T12:00:00Z');
+  const index = archiveListMarkup({ kind: 'index' }, [], now);
+  assert.ok(index.includes('<a href="/arhiva/2024/01">ianuarie 2024</a>'));
+  assert.ok(index.includes('<a href="/arhiva/2014/12">decembrie 2014</a>'));
+  assert.ok(!index.includes('/arhiva/2024/02'));
+  const items = [
+    { _id: '2', title: 'Doi & <b>', slug: 'doi', publishedAt: '2024-01-02T08:00:00Z' },
+    { _id: '1', title: 'Unu', slug: 'unu', publishedAt: '2024-01-01T08:00:00Z' },
+  ];
+  const month = archiveListMarkup({ kind: 'month', y: 2024, m: 1 }, items, now);
+  assert.ok(month.startsWith('<div class="sr-only"><h1>Știri din ianuarie 2024</h1>'));
+  assert.ok(month.includes('<a href="/arhiva/2023/12" rel="prev">← decembrie 2023</a>'));
+  assert.ok(!month.includes('rel="next"')); // February 2024 is in the future
+  assert.ok(month.includes('<h2><a href="/arhiva/2024/01/02">2 ianuarie 2024</a></h2><ul><li><a href="/stiri/doi">Doi &amp; &lt;b&gt;</a></li></ul>'));
+  assert.ok(month.indexOf('/arhiva/2024/01/02') < month.indexOf('/arhiva/2024/01/01'));
+  const day = archiveListMarkup({ kind: 'day', y: 2024, m: 1, d: 2 }, items.slice(0, 1), now);
+  assert.ok(day.includes('rel="prev">← 1 ianuarie 2024</a>') && day.includes('rel="next">3 ianuarie 2024 →</a>'));
+  assert.ok(day.includes('<a href="/arhiva/2024/01">Toate știrile din ianuarie 2024</a>'));
+  assert.ok(day.includes('<a href="/arhiva">Arhiva pe ani și luni</a>'));
+});
+
+test('handler: archive index, no data fetched, cached a day', async () => {
+  const seen: string[] = [];
+  await withFetch(archiveFetch([], [], seen), async () => {
+    const res = await handler(req('/arhiva'), ctx());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(html.includes('<title data-edge="1">Arhiva Știri de Sibiu, pe ani și luni</title>'));
+    assert.ok(html.includes('href="/arhiva/2014/01"'));
+    assert.equal(seen.length, 0);
+    assert.match(res.headers.get('netlify-cdn-cache-control')!, /s-maxage=86400$/);
+  });
+});
+
+test('handler: a past day merges Sanity and the archive, cached a week', async () => {
+  const seen: string[] = [];
+  const sanityList = [{ _id: 's', title: 'Din Sanity', slug: 'din-sanity', publishedAt: '2024-01-02T09:00:00Z' }];
+  const archiveList = [{ _id: 'x', title: 'Din arhivă', slug: 'din-arhiva', publishedAt: '2024-01-02T08:00:00Z' }];
+  await withFetch(archiveFetch(sanityList, archiveList, seen), async () => {
+    const res = await handler(req('/arhiva/2024/01/02'), ctx());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(html.includes('href="/stiri/din-sanity"') && html.includes('href="/stiri/din-arhiva"'));
+    assert.ok(!html.includes('noindex'));
+    assert.match(res.headers.get('netlify-cdn-cache-control')!, /s-maxage=604800$/);
+    // both sources asked for the Romanian day
+    assert.ok(seen.some((u) => u.includes('/api/archive/day?start=2024-01-01T22%3A00%3A00.000Z&end=2024-01-02T22%3A00%3A00.000Z')));
+    assert.ok(seen.some((u) => u.includes('apicdn.sanity.io') && decodeURIComponent(u).includes('"2024-01-01T22:00:00.000Z"')));
+  });
+});
+
+test('handler: an empty day is noindex; archive down -> Sanity only, short cache', async () => {
+  await withFetch(archiveFetch([], 502), async () => {
+    const res = await handler(req('/arhiva/2020/06/15'), ctx());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(html.includes('name="robots" content="noindex"'));
+    assert.match(res.headers.get('netlify-cdn-cache-control')!, /s-maxage=60$/);
+  });
+});
+
+test('handler: Sanity down -> tags without the list, short cache', async () => {
+  await withFetch(archiveFetch('fail', []), async () => {
+    const res = await handler(req('/arhiva/2024/01'), ctx());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(html.includes('<title data-edge="1">Știri din ianuarie 2024 – Arhiva Știri de Sibiu</title>'));
+    assert.ok(html.includes('<div id="root"></div>'));
+    assert.ok(!html.includes('noindex'));
+    assert.match(res.headers.get('netlify-cdn-cache-control')!, /s-maxage=60$/);
+  });
+});
+
+test('handler: dates that are not pages -> 404, nothing fetched', async () => {
+  const seen: string[] = [];
+  await withFetch(archiveFetch([], [], seen), async () => {
+    for (const p of ['/arhiva/2024', '/arhiva/2024/13', '/arhiva/2024/02/30', '/arhiva/2013/01', '/arhiva/2999/01/01', '/arhiva/x']) {
+      const res = await handler(req(p), ctx());
+      assert.equal(res.status, 404, p);
+      assert.ok((await res.text()).includes('Pagină negăsită'), p);
+    }
+    assert.equal(seen.length, 0);
   });
 });
