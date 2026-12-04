@@ -12,7 +12,7 @@ import getYouTubeId from 'get-youtube-id';
 import YouTube from 'react-youtube';
 import FacebookEmbed, { isFacebookVideoUrl } from '../components/FacebookEmbed';
 import AdsLeaderboard from '../components/AdsLeaderboard';
-import { removeEdgeMeta } from '../edgeMeta';
+import { pageTitle, removeEdgeMeta } from '../edgeMeta';
 
 const Article = (props) => {
     const [hasError, setHasError] = useState(false);
@@ -149,9 +149,8 @@ const Article = (props) => {
 
                 {loaded && (
                     <Helmet>
-                        <title>{title}</title>
+                        <title>{pageTitle(title)}</title>
                         <meta name="description" content={excerpt} />
-                        <meta name="keywords" content={title} />
                         <link rel="canonical" href={articleUrl} />
 
                         <meta property="og:type" content="article" />

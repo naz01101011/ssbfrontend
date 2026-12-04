@@ -9,9 +9,8 @@ const Contact = () => {
     return (
         <main className='container'>
             <Helmet>
-                    <title>Contact Stiri de Sibiu</title>
-                    <meta name="description" content="Contacteaza-ne in legatura cu orice nelamurire, sugestie sau intrebare." />
-                    <meta name="keywords" content="stiri sibiu contact email telefon" />
+                    <title>Contact Știri de Sibiu</title>
+                    <meta name="description" content="Contactează-ne pentru orice nelămurire, sugestie sau întrebare." />
                     <link rel="canonical" href="https://www.stiridesibiu.ro/contact" />
             </Helmet>
             <div className='section'>

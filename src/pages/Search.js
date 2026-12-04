@@ -37,7 +37,7 @@ const Search = (props) => {
     return (
         <main className='container'>
             <Helmet>
-                <title>Căutare - Stiri de Sibiu</title>
+                <title>Căutare – Știri de Sibiu</title>
                 <meta name="robots" content="noindex" />
             </Helmet>
             <div>

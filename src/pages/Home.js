@@ -71,9 +71,8 @@ const Home = () => {
     return (
         <main className='wrapper'>
             <Helmet>
-                    <title>Stiri de Sibiu</title>
-                    <meta name="description" content="Pagina principala Stiri de Sibiu. Cele mai importante stiri din judetul Sibiu, oferite respectand etica si deontologia jurnalistica." />
-                    <meta name="keywords" content="stiri sibiu jurnalism romania" />
+                    <title>Știri de Sibiu – știri locale din județul Sibiu</title>
+                    <meta name="description" content="Cele mai importante știri din Sibiu și din județul Sibiu, oferite cu respect pentru etica și deontologia jurnalistică." />
                     <link rel="canonical" href="https://www.stiridesibiu.ro" />
             </Helmet>
             <h1 className='sr-only'>Știri de Sibiu – cele mai noi știri din județul Sibiu</h1>
