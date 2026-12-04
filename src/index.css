@@ -309,6 +309,35 @@ textarea:focus {
   line-height: 110%;
   margin: 1.52rem 0 .912rem 0;
 }
+.title-h5 {
+  font-size: 1.64rem;
+  line-height: 110%;
+  margin: 1.6rem 0 .656rem 0;
+}
+
+/* The browsable archive (src/pages/Arhiva.js) */
+.archive-nav {
+  margin: 0 0 1rem 0;
+}
+.archive-years p {
+  line-height: 1.8;
+  margin-top: 0;
+}
+.archive-month-list {
+  margin: 0 0 1rem 0;
+}
+.archive-month-list li {
+  padding: .3rem 0;
+  border-bottom: 1px solid var(--surface);
+  line-height: 1.35;
+}
+.archive-month-list a {
+  color: var(--title-color);
+}
+.archive-month-list a:hover {
+  color: var(--accent-main);
+}
+
 /* Available to screen readers and crawlers, not shown */
 .sr-only {
   position: absolute;

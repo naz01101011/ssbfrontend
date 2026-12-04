@@ -1,6 +1,10 @@
 // Pure helpers for the article edge function. No Deno- or Netlify-specific
 // APIs here, so they can be tested with plain Node (`yarn test:edge`).
 
+import {
+  archivePageMeta, archiveYears, dayOf, dayPathOf, formatDay, formatMonth, groupByDay, neighbours, pathOf,
+} from '../../../src/archiveDates.mjs';
+
 export const SITE = 'https://www.stiridesibiu.ro';
 export const SANITY_PROJECT = 'w58sh5v7';
 export const SANITY_DATASET = 'production';
@@ -103,8 +107,8 @@ export const articleTags = (slug: string, post: SanityPost): { title: string; ta
   return { title: pageTitle(title), tags: t.join('\n    ') };
 };
 
-export const notFoundTags = (): { title: string; tags: string } => ({
-  title: 'Articol negăsit',
+export const notFoundTags = (title = 'Articol negăsit'): { title: string; tags: string } => ({
+  title,
   tags: tag('<meta name="robots" content="noindex" />'),
 });
 
@@ -152,8 +156,8 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
     canonical: 'https://www.stiridesibiu.ro',
   },
   '/stiri': {
-    title: 'Arhiva Știri de Sibiu',
-    description: 'Caută articolele publicate de Știri de Sibiu, zi cu zi.',
+    title: 'Știrile de azi – Știri de Sibiu',
+    description: 'Toate știrile publicate azi de Știri de Sibiu. Alege o zi din calendar pentru știrile din arhivă.',
     canonical: 'https://www.stiridesibiu.ro/stiri',
   },
   '/contact': {
@@ -396,7 +400,7 @@ export const articleJsonLd = (slug: string, post: SanityPost): string => {
 // Real text for crawlers, inside #root. Visually hidden so visitors never see
 // it unstyled before the app renders; React replaces #root's content.
 export const articleRootMarkup = (post: SanityPost): string =>
-  `<article class="sr-only"><h1>${escapeHtml((post.title ?? '').trim())}</h1>${portableTextToHtml(post.body)}</article>`;
+  `<article class="sr-only"><h1>${escapeHtml((post.title ?? '').trim())}</h1>${portableTextToHtml(post.body)}${articleDayLink(post.publishedAt)}</article>`;
 
 // ---- Archive articles (MariaDB, via /api/archive/article/<slug>) ----------
 // Articles no longer (or not only) in Sanity. Same tags, structured data and
@@ -482,4 +486,96 @@ export const archiveJsonLd = (slug: string, a: ArchiveArticle): string => {
 // bodyHtml comes from our own converter (escaped text, safe links); capped like
 // the Sanity body
 export const archiveRootMarkup = (a: ArchiveArticle): string =>
-  `<article class="sr-only"><h1>${escapeHtml((a.title ?? '').trim())}</h1>${(a.bodyHtml ?? '').slice(0, MAX_BODY_HTML)}</article>`;
+  `<article class="sr-only"><h1>${escapeHtml((a.title ?? '').trim())}</h1>${(a.bodyHtml ?? '').slice(0, MAX_BODY_HTML)}${articleDayLink(a.publishedAt)}</article>`;
+
+// ---- The browsable archive (/arhiva, /arhiva/YYYY/MM, /arhiva/YYYY/MM/DD) --
+// URLs, ranges and titles come from src/archiveDates.mjs, shared with the app.
+
+export type ArchivePage = { kind: 'index' } | { kind: 'month'; y: number; m: number } | { kind: 'day'; y: number; m: number; d: number };
+export type ListItem = { _id?: string; title?: string; slug?: string; publishedAt?: string };
+
+export const ARCHIVE_LIST_QUERY =
+  '*[_type == "post" && defined(slug.current) && publishedAt >= $start && publishedAt < $end] | order(publishedAt desc) { _id, title, "slug": slug.current, publishedAt }';
+
+export const archiveListUrl = (start: Date, end: Date): string => {
+  const u = new URL(`https://${SANITY_PROJECT}.apicdn.sanity.io/v2024-01-01/data/query/${SANITY_DATASET}`);
+  u.searchParams.set('query', ARCHIVE_LIST_QUERY);
+  u.searchParams.set('$start', JSON.stringify(start.toISOString()));
+  u.searchParams.set('$end', JSON.stringify(end.toISOString()));
+  return u.toString();
+};
+
+export const archiveListApiPath = (start: Date, end: Date): string =>
+  '/api/archive/day?' + new URLSearchParams({ start: start.toISOString(), end: end.toISOString() });
+
+// Like mergeLists in src/data/articles.js: Sanity's copy wins (same _id or
+// slug), newest first; entries without a title or slug are dropped.
+export const mergeArchiveLists = (sanity: ListItem[], archive: ListItem[]): ListItem[] => {
+  const ok = (p: ListItem) => !!(p.title?.trim() && p.slug);
+  const s = sanity.filter(ok);
+  const ids = new Set(s.map((p) => p._id));
+  const slugs = new Set(s.map((p) => p.slug));
+  const extra = archive.filter((p) => ok(p) && !ids.has(p._id) && !slugs.has(p.slug));
+  return [...s, ...extra].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
+};
+
+// An archive page with no articles is kept out of search results
+export const archiveTags = (page: ArchivePage, empty: boolean): { title: string; tags: string } => {
+  const meta = archivePageMeta(page);
+  const t = [
+    empty && '<meta name="robots" content="noindex" />',
+    `<meta name="description" content="${escapeHtml(meta.description)}" />`,
+    `<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:url" content="${escapeHtml(meta.canonical)}" />`,
+    `<meta property="og:title" content="${escapeHtml(meta.title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(meta.description)}" />`,
+    `<meta property="og:image" content="${SITE}/logo512.png" />`,
+    `<meta name="twitter:card" content="summary" />`,
+  ]
+    .filter(Boolean)
+    .map((x) => tag(x as string));
+  return { title: meta.title, tags: t.join('\n    ') };
+};
+
+const articleLinks = (articles: ListItem[]): string =>
+  `<ul>${articles
+    .map((a) => `<li><a href="/stiri/${encodeURIComponent(a.slug!)}">${escapeHtml(a.title!.trim())}</a></li>`)
+    .join('')}</ul>`;
+
+const pageLink = (page: ArchivePage, text: string, rel?: string): string =>
+  `<a href="${pathOf(page)}"${rel ? ` rel="${rel}"` : ''}>${escapeHtml(text)}</a>`;
+
+const neighbourLinks = (page: ArchivePage, now: Date): string => {
+  const { prev, next } = neighbours(page, now);
+  const label = (p: ArchivePage) => (p.kind === 'day' ? formatDay(p) : p.kind === 'month' ? formatMonth(p) : '');
+  const links = [prev && pageLink(prev, `← ${label(prev)}`, 'prev'), next && pageLink(next, `${label(next)} →`, 'next')].filter(Boolean);
+  return links.length ? `<nav>${links.join(' ')}</nav>` : '';
+};
+
+// Real links for crawlers, inside #root; visually hidden like the home page's
+export const archiveListMarkup = (page: ArchivePage, articles: ListItem[], now = new Date()): string => {
+  const meta = archivePageMeta(page);
+  let body = '';
+  if (page.kind === 'index') {
+    body = archiveYears(now)
+      .map(({ y, months }) => `<h2>${y}</h2><ul>${months.map((m) => `<li>${pageLink({ kind: 'month', ...m }, formatMonth(m))}</li>`).join('')}</ul>`)
+      .join('');
+  } else if (page.kind === 'month') {
+    body =
+      neighbourLinks(page, now) +
+      groupByDay(articles)
+        .map((g: { day: { y: number; m: number; d: number }; articles: ListItem[] }) => `<h2>${pageLink({ kind: 'day', ...g.day }, formatDay(g.day))}</h2>${articleLinks(g.articles)}`)
+        .join('');
+  } else {
+    body =
+      neighbourLinks(page, now) +
+      `<p>${pageLink({ kind: 'month', y: page.y, m: page.m }, `Toate știrile din ${formatMonth(page)}`)}</p>` +
+      articleLinks(articles);
+  }
+  return `<div class="sr-only"><h1>${escapeHtml(meta.heading)}</h1>${body}<p>${pageLink({ kind: 'index' }, 'Arhiva pe ani și luni')}</p></div>`;
+};
+
+// Link from an article to the archive day it was published on
+export const articleDayLink = (publishedAt?: string): string =>
+  publishedAt ? `<p><a href="${dayPathOf(publishedAt)}">Alte știri din ${escapeHtml(formatDay(dayOf(publishedAt)))}</a></p>` : '';
