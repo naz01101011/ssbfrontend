@@ -61,9 +61,8 @@ const Cookies = (props) => {
         return (
             <main className='container section'>
             <Helmet>
-                    <title>Politica de Cookies</title>
-                    <meta name="description" content="Politica de cookies a site-ului Stiri de Sibiu" />
-                    <meta name="keywords" content="stiri sibiu cookies GDPR" />
+                    <title>Politica de cookies – Știri de Sibiu</title>
+                    <meta name="description" content="Politica de cookies a site-ului Știri de Sibiu" />
                     <link rel="canonical" href="https://www.stiridesibiu.ro/cookies" />
             </Helmet>
                 {loaded ? (

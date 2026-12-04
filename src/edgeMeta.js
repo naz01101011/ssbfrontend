@@ -11,3 +11,13 @@ export const removeEdgeMeta = () => {
 export const removeEdgeStructuredData = () => {
     document.querySelectorAll('script[data-edge-ld]').forEach((node) => node.remove());
 };
+
+// <title> of an article: the headline, plus the site name when the result still
+// fits in a search result. Same rule as pageTitle in
+// netlify/edge-functions/lib/meta.ts (meta.test.ts checks they agree).
+export const TITLE_SUFFIX = ' – Știri de Sibiu';
+export const TITLE_MAX = 65;
+export const pageTitle = (headline) => {
+    const h = (headline || '').trim();
+    return h && h.length + TITLE_SUFFIX.length <= TITLE_MAX ? h + TITLE_SUFFIX : h;
+};

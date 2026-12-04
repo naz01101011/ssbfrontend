@@ -61,9 +61,8 @@ const Privacy = (props) => {
         return (
             <main className='container section'>
             <Helmet>
-                    <title>Politica de Confidentialitate</title>
-                    <meta name="description" content="Politica de confidentialitate a site-ului Stiri de Sibiu" />
-                    <meta name="keywords" content="stiri sibiu confidentialitate GDPR" />
+                    <title>Politica de confidențialitate – Știri de Sibiu</title>
+                    <meta name="description" content="Politica de confidențialitate a site-ului Știri de Sibiu" />
                     <link rel="canonical" href="https://www.stiridesibiu.ro/confidentialitate" />
             </Helmet>
                 {loaded ? (

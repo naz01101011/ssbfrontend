@@ -60,6 +60,16 @@ export const imageUrlWith = (img: ImageSource, size: Record<string, string>): st
 export const imageUrl = (img: ImageSource, w = 1200, h = 630): string =>
   imageUrlWith(img, { w: String(w), h: String(h), fit: 'crop' });
 
+// <title> of an article: the headline, plus the site name when the result still
+// fits in a search result (Google shows ~60 characters). og:title stays the bare
+// headline. src/edgeMeta.js has the same rule for the app; meta.test.ts checks.
+export const TITLE_SUFFIX = ' – Știri de Sibiu';
+export const TITLE_MAX = 65;
+export const pageTitle = (headline: string): string => {
+  const h = headline.trim();
+  return h && h.length + TITLE_SUFFIX.length <= TITLE_MAX ? h + TITLE_SUFFIX : h;
+};
+
 export const articleUrl = (slug: string): string => `${SITE}/stiri/${encodeURIComponent(slug)}`;
 
 // Injected tags carry data-edge so the app can remove them once it has put its
@@ -90,7 +100,7 @@ export const articleTags = (slug: string, post: SanityPost): { title: string; ta
     .filter(Boolean)
     .map((x) => tag(x as string));
   t.push(articleJsonLd(slug, post));
-  return { title, tags: t.join('\n    ') };
+  return { title: pageTitle(title), tags: t.join('\n    ') };
 };
 
 export const notFoundTags = (): { title: string; tags: string } => ({
@@ -136,29 +146,29 @@ export type StaticPage = { title: string; description: string; canonical: string
 // Must match the <Helmet> in the matching src/pages/*.js; meta.test.ts checks.
 export const STATIC_PAGES: Record<string, StaticPage> = {
   '/': {
-    title: 'Stiri de Sibiu',
+    title: 'Știri de Sibiu – știri locale din județul Sibiu',
     description:
-      'Pagina principala Stiri de Sibiu. Cele mai importante stiri din judetul Sibiu, oferite respectand etica si deontologia jurnalistica.',
+      'Cele mai importante știri din Sibiu și din județul Sibiu, oferite cu respect pentru etica și deontologia jurnalistică.',
     canonical: 'https://www.stiridesibiu.ro',
   },
   '/stiri': {
-    title: 'Arhiva Stiri de Sibiu',
-    description: 'Cauta articolele publicate de Stiri de Sibiu',
+    title: 'Arhiva Știri de Sibiu',
+    description: 'Caută articolele publicate de Știri de Sibiu, zi cu zi.',
     canonical: 'https://www.stiridesibiu.ro/stiri',
   },
   '/contact': {
-    title: 'Contact Stiri de Sibiu',
-    description: 'Contacteaza-ne in legatura cu orice nelamurire, sugestie sau intrebare.',
+    title: 'Contact Știri de Sibiu',
+    description: 'Contactează-ne pentru orice nelămurire, sugestie sau întrebare.',
     canonical: 'https://www.stiridesibiu.ro/contact',
   },
   '/cookies': {
-    title: 'Politica de Cookies',
-    description: 'Politica de cookies a site-ului Stiri de Sibiu',
+    title: 'Politica de cookies – Știri de Sibiu',
+    description: 'Politica de cookies a site-ului Știri de Sibiu',
     canonical: 'https://www.stiridesibiu.ro/cookies',
   },
   '/confidentialitate': {
-    title: 'Politica de Confidentialitate',
-    description: 'Politica de confidentialitate a site-ului Stiri de Sibiu',
+    title: 'Politica de confidențialitate – Știri de Sibiu',
+    description: 'Politica de confidențialitate a site-ului Știri de Sibiu',
     canonical: 'https://www.stiridesibiu.ro/confidentialitate',
   },
 };
@@ -439,7 +449,7 @@ export const archiveArticleTags = (slug: string, a: ArchiveArticle): { title: st
     .filter(Boolean)
     .map((x) => tag(x as string));
   t.push(archiveJsonLd(slug, a));
-  return { title, tags: t.join('\n    ') };
+  return { title: pageTitle(title), tags: t.join('\n    ') };
 };
 
 export const archiveJsonLd = (slug: string, a: ArchiveArticle): string => {

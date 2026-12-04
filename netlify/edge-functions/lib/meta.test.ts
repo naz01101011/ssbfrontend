@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import handler, { config } from '../page-meta.ts';
 import {
-  STATIC_PAGES, archiveApiPath, archiveArticleTags, archiveRootMarkup, articleJsonLd, articleRootMarkup, articleTags, describe, escapeHtml, headlineMarkup, imageUrl, injectIntoRoot, injectIntoShell, isArchivePath, portableTextToHtml, slugFromPath, sanityUrl, staticTags,
+  STATIC_PAGES, TITLE_MAX, TITLE_SUFFIX, archiveApiPath, archiveArticleTags, archiveRootMarkup, articleJsonLd, articleRootMarkup, articleTags, describe, escapeHtml, headlineMarkup, imageUrl, injectIntoRoot, injectIntoShell, isArchivePath, pageTitle, portableTextToHtml, slugFromPath, sanityUrl, staticTags,
 } from './meta.ts';
 
 const SHELL = '<!doctype html><html><head><title>Stiri de Sibiu</title></head><body><div id="root"></div></body></html>';
@@ -39,6 +39,17 @@ test('STATIC_PAGES match the <Helmet> of each page, so the HTML and the app agre
     assert.equal(get(/name="description" content="([^"]*)"/), STATIC_PAGES[path].description, `${file} description`);
     assert.equal(get(/rel="canonical" href="([^"]*)"/), STATIC_PAGES[path].canonical, `${file} canonical`);
   }
+});
+
+test('pageTitle: site name only when it still fits; same rule as the app', () => {
+  assert.equal(pageTitle('  Scurt  '), 'Scurt' + TITLE_SUFFIX);
+  const long = 'x'.repeat(TITLE_MAX - TITLE_SUFFIX.length + 1);
+  assert.equal(pageTitle(long), long);
+  assert.equal(pageTitle('x'.repeat(TITLE_MAX - TITLE_SUFFIX.length)).length, TITLE_MAX);
+  assert.equal(pageTitle(''), '');
+  const app = fs.readFileSync(new URL('../../../src/edgeMeta.js', import.meta.url), 'utf8');
+  assert.ok(app.includes(`TITLE_SUFFIX = '${TITLE_SUFFIX}'`), 'src/edgeMeta.js TITLE_SUFFIX');
+  assert.ok(app.includes(`TITLE_MAX = ${TITLE_MAX};`), 'src/edgeMeta.js TITLE_MAX');
 });
 
 test('staticTags: marked data-edge; home adds organization JSON-LD, others do not', () => {
@@ -191,7 +202,7 @@ test('imageUrl: crop uses the focal point; bad refs give nothing', () => {
 
 test('articleTags: all tags marked data-edge, values escaped', () => {
   const { title, tags } = articleTags('a-b', { title: '  Un "titlu" <x> ', publishedAt: '2026-10-20T15:01:55Z', _updatedAt: '2026-10-20T15:05:17Z', excerpt: [{ children: [{ text: 'Rezumat & co' }] }], img: { asset: { _ref: REF } } });
-  assert.equal(title, 'Un "titlu" <x>');
+  assert.equal(title, 'Un "titlu" <x> – Știri de Sibiu'); // og:title stays the bare headline
   assert.ok(tags.includes('og:title" content="Un &quot;titlu&quot; &lt;x&gt;"'));
   assert.ok(tags.includes('content="Rezumat &amp; co"'));
   assert.ok(tags.includes('href="https://www.stiridesibiu.ro/stiri/a-b"'));
@@ -223,7 +234,7 @@ test('handler: article -> 200, injected tags, edge cache headers', async () => {
     const res = await handler(req('/stiri/titlu'), c);
     const html = await res.text();
     assert.equal(res.status, 200);
-    assert.ok(html.includes('<title data-edge="1">Titlu</title>'));
+    assert.ok(html.includes('<title data-edge="1">Titlu – Știri de Sibiu</title>'));
     assert.ok(html.includes('og:image'));
     assert.ok(html.includes('<div id="root"><article class="sr-only"><h1>Titlu</h1><p>Corp</p></article></div>'));
     assert.ok(html.includes('"@type":"NewsArticle"'));
@@ -248,7 +259,7 @@ test('handler: home gets metadata, JSON-LD and headline links; 5 minute cache', 
     const res = await handler(req('/'), ctx());
     const html = await res.text();
     assert.equal(res.status, 200);
-    assert.ok(html.includes('<title data-edge="1">Stiri de Sibiu</title>'));
+    assert.ok(html.includes('<title data-edge="1">Știri de Sibiu – știri locale din județul Sibiu</title>'));
     assert.ok(html.includes('ld+json'));
     assert.ok(html.includes('<div id="root"><div class="sr-only"><h1>'));
     assert.ok(html.includes('href="/stiri/prima-stire"'));
@@ -360,7 +371,7 @@ test('archiveApiPath encodes the slug as one path segment', () => {
 
 test('archiveArticleTags: escaped, real image size, JSON-LD with the archive image', () => {
   const { title, tags } = archiveArticleTags('stire-veche', ARCHIVED);
-  assert.equal(title, 'Știre "veche" <din> arhivă');
+  assert.equal(title, 'Știre "veche" <din> arhivă – Știri de Sibiu');
   assert.ok(tags.includes('og:title" content="Știre &quot;veche&quot; &lt;din&gt; arhivă"'));
   assert.ok(tags.includes('content="Descriere &amp; rezumat"'));
   assert.ok(tags.includes('og:image" content="https://media.example.ro/og/ab/abc-og.jpg"'));
@@ -388,7 +399,7 @@ test('handler: not in Sanity but in the archive -> 200 with the archive article'
     const res = await handler(req('/stiri/stire-veche'), ctx());
     const html = await res.text();
     assert.equal(res.status, 200);
-    assert.ok(html.includes('<title data-edge="1">Știre &quot;veche&quot; &lt;din&gt; arhivă</title>'));
+    assert.ok(html.includes('<title data-edge="1">Știre &quot;veche&quot; &lt;din&gt; arhivă – Știri de Sibiu</title>'));
     assert.ok(html.includes('<div id="root"><article class="sr-only"><h1>'));
     assert.ok(html.includes('<p>Text din arhivă</p>'));
     assert.ok(html.includes('"@type":"NewsArticle"'));
@@ -424,7 +435,7 @@ test('handler: in both -> Sanity wins', async () => {
     const res = await handler(req('/stiri/stire-veche'), ctx());
     const html = await res.text();
     assert.equal(res.status, 200);
-    assert.ok(html.includes('<title data-edge="1">Din Sanity</title>'));
+    assert.ok(html.includes('<title data-edge="1">Din Sanity – Știri de Sibiu</title>'));
     assert.ok(!html.includes('Text din arhivă'));
   });
 });

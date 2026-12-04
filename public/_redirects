@@ -1,1 +1,13 @@
-/*    /index.html   200
+# The app's pages. Everything else is served the app with status 404, so a
+# mistyped or made-up URL is not indexed as an empty page (src/pages/NotFound.js).
+# Static files (/static/*, /sitemap.xml, images, …) are served before these rules;
+# the archive API (/api/archive/*) is a function and is not affected.
+# Keep in sync with the <Route>s in src/App.js.
+/stiri               /index.html   200
+/stiri/*             /index.html   200
+/contact             /index.html   200
+/cookies             /index.html   200
+/confidentialitate   /index.html   200
+/search              /index.html   200
+/sitemap             https://sitemap.stiridesibiu.ro/sitemap   301
+/*                   /index.html   404

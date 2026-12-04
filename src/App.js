@@ -8,6 +8,7 @@ import Privacy from "./pages/Privacy";
 import Cookies from "./pages/Cookies";
 import Article from "./pages/Article";
 import Search from "./pages/Search";
+import NotFound from "./pages/NotFound";
 import AdsContext from "./context/AdsContext";
 import Client from "./components/Client";
 import AppFooter from "./components/AppFooter";
@@ -71,16 +72,17 @@ function App() {
         <AppHeader />
         <Switch>
           <Route exact path="/" component={Home} />
-          <Route path="/contact" component={Contact} />
-          <Route path="/confidentialitate" component={Privacy} />
-          <Route path="/cookies" component={Cookies} />
-          <Route path="/search" component={Search} />
-          <Route path="/stiri/:article_slug" component={Article} />
-          <Route path="/stiri" component={Stiri} />
+          <Route exact path="/contact" component={Contact} />
+          <Route exact path="/confidentialitate" component={Privacy} />
+          <Route exact path="/cookies" component={Cookies} />
+          <Route exact path="/search" component={Search} />
+          <Route exact path="/stiri/:article_slug" component={Article} />
+          <Route exact path="/stiri" component={Stiri} />
           <Route path='/sitemap' component={() => {
               window.location.href = 'https://sitemap.stiridesibiu.ro/sitemap';
               return null;
           }}/>
+          <Route component={NotFound} />
         </Switch>
         <AppFooter />
         <CookieConsent

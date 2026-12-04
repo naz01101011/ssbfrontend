@@ -44,9 +44,8 @@ const Stiri = () => {
   return (
     <main className="container">
             <Helmet>
-                    <title>Arhiva Stiri de Sibiu</title>
-                    <meta name="description" content="Cauta articolele publicate de Stiri de Sibiu" />
-                    <meta name="keywords" content="stiri sibiu arhiva" />
+                    <title>Arhiva Știri de Sibiu</title>
+                    <meta name="description" content="Caută articolele publicate de Știri de Sibiu, zi cu zi." />
                     <link rel="canonical" href="https://www.stiridesibiu.ro/stiri" />
             </Helmet>
       {loaded ? (
