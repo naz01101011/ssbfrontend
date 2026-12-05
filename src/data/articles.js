@@ -8,9 +8,15 @@ import Client from '../components/Client';
 
 const ARCHIVE_TIMEOUT_MS = 6000;
 
+// Set at build time (vite.config.mjs): whether the archive database is
+// configured. Until it is, the archive is never asked - each call would be a
+// Netlify Function invocation that can only answer "nothing".
+export const ARCHIVE_ON = import.meta.env.VITE_ARCHIVE_ON === 'true';
+
 // GET /api/archive/<path>; null when not found, the archive is not configured,
 // or anything fails - the site keeps working on Sanity alone.
 export const archiveFetch = async (path) => {
+  if (!ARCHIVE_ON) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ARCHIVE_TIMEOUT_MS);
   try {
@@ -43,11 +49,10 @@ const SANITY_ARTICLE =
 
 // { source: 'sanity', ...sanity fields } | { source: 'archive', ...archive fields } | null
 export const getArticle = async (slug) => {
-  // ask both at once; the archive answer is only used if Sanity has nothing
-  const archive = archiveFetch('article/' + encodeURIComponent(slug));
+  // Sanity first; the archive (a function invocation) only if Sanity has nothing
   const res = await Client.fetch(SANITY_ARTICLE, { slug });
   if (res && res.length) return { ...res[0], source: 'sanity' };
-  const a = await archive;
+  const a = await archiveFetch('article/' + encodeURIComponent(slug));
   return a && a._id ? a : null;
 };
 

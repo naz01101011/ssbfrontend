@@ -3,8 +3,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// The archive database is configured (same check as the archive function's
+// isConfigured). Netlify's environment variables are set at build time too.
+const archiveOn = Boolean(
+  process.env.ARCHIVE_DB_NAME && (process.env.ARCHIVE_DB_HOST || process.env.ARCHIVE_DB_SOCKET)
+);
+
 export default defineConfig({
   plugins: [react()],
+  // the app asks the archive API only when there is an archive (src/data/articles.js)
+  define: { 'import.meta.env.VITE_ARCHIVE_ON': JSON.stringify(String(archiveOn)) },
   build: {
     outDir: 'build',
     // the Netlify functions/edge functions are built by Netlify, not here
