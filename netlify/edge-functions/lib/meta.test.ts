@@ -12,6 +12,15 @@ const REF = 'image-213fdeee9ba23486f4fe38894758e3b7f1c594a3-1800x1584-jpg';
 // keep the per-invocation log lines out of the test output
 console.log = () => {};
 
+// Netlify's environment: the archive database is configured unless a test
+// says otherwise (setArchive(false))
+let archiveEnv: Record<string, string> = {};
+const setArchive = (on: boolean) => {
+  archiveEnv = on ? { ARCHIVE_DB_NAME: 'ssb_archive', ARCHIVE_DB_HOST: 'db.example.ro' } : {};
+};
+setArchive(true);
+(globalThis as unknown as { Netlify: unknown }).Netlify = { env: { get: (n: string) => archiveEnv[n] } };
+
 const ctx = () => {
   let calls = 0;
   return { calls: () => calls, next: async () => { calls++; return new Response(SHELL, { headers: { 'content-type': 'text/html' } }); } };
@@ -432,7 +441,7 @@ test('handler: archive unreachable or failing -> plain shell, never a 404', asyn
   }
 });
 
-test('handler: in both -> Sanity wins', async () => {
+test('handler: in Sanity -> Sanity wins, the archive is not asked', async () => {
   const f = both({ title: 'Din Sanity', body: [] }, () => new Response(JSON.stringify(ARCHIVED)));
   await withFetch(f.impl, async () => {
     const res = await handler(req('/stiri/stire-veche'), ctx());
@@ -440,7 +449,24 @@ test('handler: in both -> Sanity wins', async () => {
     assert.equal(res.status, 200);
     assert.ok(html.includes('<title data-edge="1">Din Sanity – Știri de Sibiu</title>'));
     assert.ok(!html.includes('Text din arhivă'));
+    assert.deepEqual(f.asked, ['sanity']);
   });
+});
+
+test('handler: archive database not configured -> never asked; unknown article is a 404', async () => {
+  setArchive(false);
+  try {
+    const f = both(null, () => new Response(JSON.stringify(ARCHIVED)));
+    await withFetch(f.impl, async () => {
+      const res = await handler(req('/stiri/stire-veche'), ctx());
+      assert.equal(res.status, 404);
+      const day = await handler(req('/arhiva/2024/01/02'), ctx());
+      assert.equal(day.status, 200);
+      assert.ok(!f.asked.some((a) => a.startsWith('archive')), f.asked.join());
+    });
+  } finally {
+    setArchive(true);
+  }
 });
 
 // ---- The browsable archive ----

@@ -9,7 +9,9 @@
 import * as db from './lib/archive-db.mjs';
 
 const DAY = 24 * 60 * 60;
-const TTL = { article: 7 * DAY, notFound: 5 * 60, day: DAY, search: 60 * 60 };
+// A slug missing from the archive stays missing (new articles go to Sanity,
+// and a deploy clears the cache), so "not found" is cached as long as an article
+const TTL = { article: 7 * DAY, notFound: 7 * DAY, badRequest: 5 * 60, day: DAY, search: 60 * 60 };
 
 export const json = (body, status, ttl) =>
   new Response(JSON.stringify(body), {
@@ -37,7 +39,7 @@ export const route = (pathname) => {
 export default async (request) => {
   const url = new URL(request.url);
   const r = route(url.pathname);
-  if (!r) return json({ error: 'not found' }, 404, TTL.notFound);
+  if (!r) return json({ error: 'not found' }, 404, TTL.badRequest);
   // Not configured (no ARCHIVE_DB_* yet): behave as an empty archive, so unknown
   // slugs still get a real 404 from the edge function and lists just get Sanity.
   if (!db.isConfigured()) {

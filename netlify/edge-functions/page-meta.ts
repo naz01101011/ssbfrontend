@@ -54,6 +54,13 @@ const STATIC_TTL = 24 * 60 * 60; // changes only with a deploy, which clears the
 const ARCHIVE_PAGE_TTL = 7 * 24 * 60 * 60; // a day or month that is over hardly changes
 const SANITY_TIMEOUT_MS = 2500;
 
+// Whether the archive database is set up (the same check as the archive
+// function's isConfigured). Until it is, the archive is never asked: every
+// call would be a Netlify Function invocation that can only answer "nothing".
+const env = (name: string): string | undefined =>
+  (globalThis as { Netlify?: { env: { get: (n: string) => string | undefined } } }).Netlify?.env.get(name);
+const archiveOn = (): boolean => Boolean(env('ARCHIVE_DB_NAME') && (env('ARCHIVE_DB_HOST') || env('ARCHIVE_DB_SOCKET')));
+
 const respond = (html: string, status: number, ttl: number): Response =>
   new Response(html, {
     status,
@@ -116,7 +123,9 @@ const archivePage = async (request: Request, html: string, pathname: string, ms:
   }
 
   const { start, end } = rangeOf(page);
-  const archived = fetchArchiveList(new URL(archiveListApiPath(start, end), request.url));
+  const archived: Promise<ListItem[] | 'unavailable'> = archiveOn()
+    ? fetchArchiveList(new URL(archiveListApiPath(start, end), request.url))
+    : Promise.resolve([]);
   let sanity: ListItem[];
   try {
     sanity = (await fetchJson(archiveListUrl(start, end))) ?? [];
@@ -191,12 +200,12 @@ export default async (request: Request, context: Context): Promise<Response> => 
       return respond(injectIntoShell(html, title, tags), 404, NOT_FOUND_TTL);
     }
 
-    // ask Sanity and the archive at once; Sanity's copy wins
-    const archived = fetchArchive(new URL(archiveApiPath(slug), request.url));
+    // Sanity first; the archive (a function invocation) only for what Sanity
+    // doesn't have
     const post: SanityPost | null = await fetchJson(sanityUrl(slug));
 
     if (!post || !post.title) {
-      const a = await archived;
+      const a = archiveOn() ? await fetchArchive(new URL(archiveApiPath(slug), request.url)) : null;
       if (a === 'unavailable') {
         // can't tell whether the article exists: never claim it doesn't
         console.log(`page-meta archive-unavailable passthrough ${ms()} ${slug}`);
