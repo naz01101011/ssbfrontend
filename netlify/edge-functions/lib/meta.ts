@@ -4,6 +4,7 @@
 import {
   archivePageMeta, archiveYears, dayOf, dayPathOf, formatDay, formatMonth, groupByDay, neighbours, pathOf,
 } from '../../../src/archiveDates.mjs';
+import { NEWSROOM_PAGES, ORGANIZATION_POLICIES, PAGE_QUERY, TEAM_QUERY, teamJsonLd } from '../../../src/newsroom.mjs';
 
 export const SITE = 'https://www.stiridesibiu.ro';
 export const SANITY_PROJECT = 'w58sh5v7';
@@ -198,6 +199,7 @@ const HOME_JSON_LD = {
       logo: { '@type': 'ImageObject', url: `${SITE}/logo512.png`, width: 512, height: 512 },
       email: 'redactie@stiridesibiu.ro',
       telephone: '+40746773513',
+      ...ORGANIZATION_POLICIES,
     },
     {
       '@type': 'WebSite',
@@ -579,3 +581,59 @@ export const archiveListMarkup = (page: ArchivePage, articles: ListItem[], now =
 // Link from an article to the archive day it was published on
 export const articleDayLink = (publishedAt?: string): string =>
   publishedAt ? `<p><a href="${dayPathOf(publishedAt)}">Alte știri din ${escapeHtml(formatDay(dayOf(publishedAt)))}</a></p>` : '';
+
+// ---- Newsroom pages (/despre-noi, /politica-editoriala, /echipa) ----------
+// Titles, queries and the team's structured data: src/newsroom.mjs, shared
+// with the app.
+
+export type NewsroomDoc = { title?: string; body?: PortableBlock[] };
+export type TeamMember = { name: string; role?: string; slug?: string; image?: ImageSource; bio?: PortableBlock[] };
+
+export const isNewsroomPath = (path: string): boolean => Object.hasOwn(NEWSROOM_PAGES, path);
+
+const sanityQueryUrl = (query: string, params: Record<string, unknown> = {}): string => {
+  const u = new URL(`https://${SANITY_PROJECT}.apicdn.sanity.io/v2024-01-01/data/query/${SANITY_DATASET}`);
+  u.searchParams.set('query', query);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set('$' + k, JSON.stringify(v));
+  return u.toString();
+};
+export const newsroomPageUrl = (path: string): string => sanityQueryUrl(PAGE_QUERY, { slug: NEWSROOM_PAGES[path].slug });
+export const teamUrl = (): string => sanityQueryUrl(TEAM_QUERY);
+
+// An empty team page is kept out of search results
+export const newsroomTags = (path: string, empty = false): { title: string; tags: string } => {
+  const page = NEWSROOM_PAGES[path];
+  const url = SITE + path;
+  const t = [
+    empty && '<meta name="robots" content="noindex" />',
+    `<meta name="description" content="${escapeHtml(page.description)}" />`,
+    `<link rel="canonical" href="${url}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:url" content="${url}" />`,
+    `<meta property="og:title" content="${escapeHtml(page.title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(page.description)}" />`,
+    `<meta property="og:image" content="${SITE}/logo512.png" />`,
+    `<meta name="twitter:card" content="summary" />`,
+  ]
+    .filter(Boolean)
+    .map((x) => tag(x as string));
+  return { title: page.title, tags: t.join('\n    ') };
+};
+
+export const newsroomTextMarkup = (doc: NewsroomDoc): string =>
+  `<article class="sr-only"><h1>${escapeHtml((doc.title ?? '').trim())}</h1>${portableTextToHtml(doc.body)}</article>`;
+
+const teamPhoto = (img: ImageSource): string => imageUrlWith(img, { w: '400', h: '400', fit: 'crop' });
+
+export const teamStructuredData = (members: TeamMember[]): string => jsonLd(teamJsonLd(members, teamPhoto));
+
+export const teamMarkup = (members: TeamMember[]): string =>
+  `<div class="sr-only"><h1>Echipa</h1>${members
+    .map(
+      (m) =>
+        `<section><h2>${escapeHtml(m.name.trim())}</h2>` +
+        (m.role?.trim() ? `<p>${escapeHtml(m.role.trim())}</p>` : '') +
+        portableTextToHtml(m.bio) +
+        `</section>`
+    )
+    .join('')}<p><a href="/politica-editoriala">Politica editorială</a></p></div>`;

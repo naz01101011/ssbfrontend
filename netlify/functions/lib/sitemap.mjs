@@ -15,7 +15,9 @@ import {
 export const PUBLICATION_NAME = 'Știri de Sibiu';
 export const NEWS_HOURS = 48; // Google News reads only articles of the last 2 days
 export const NEWS_MAX = 1000; // the most a news sitemap may list
-export const STATIC_PAGES = ['/', '/stiri', '/contact', '/cookies', '/confidentialitate'];
+export const STATIC_PAGES = [
+  '/', '/stiri', '/contact', '/cookies', '/confidentialitate', '/despre-noi', '/echipa', '/politica-editoriala',
+];
 
 const SANITY_API = 'https://w58sh5v7.apicdn.sanity.io/v2024-01-01/data/query/production';
 
@@ -66,13 +68,13 @@ export const urlset = (entries) =>
   (entries.length ? '\n' : '') +
   '</urlset>\n';
 
-// Fixed pages, the archive and its months, and Sanity posts without a date
-// (they have a page but belong to no year)
-export const pagesEntries = (undated = [], now = new Date()) => {
+// Fixed pages (incl. the ones whose text is an undated Sanity post - each is
+// listed once, at its own URL; src/newsroom.mjs PAGE_SLUGS), the archive and
+// its months
+export const pagesEntries = (now = new Date()) => {
   const entries = STATIC_PAGES.map((p) => ({ loc: SITE + p }));
   entries.push({ loc: SITE + ARCHIVE_PATH });
   archiveYears(now).forEach(({ months }) => months.forEach((m) => entries.push({ loc: SITE + monthPath(m) })));
-  undated.filter((p) => p.slug).forEach((p) => entries.push({ loc: articleLoc(p.slug), lastmod: p.updatedAt || undefined }));
   return entries;
 };
 
@@ -126,6 +128,5 @@ const POST = '_type == "post" && defined(slug.current) && !(_id in path("drafts.
 
 export const SANITY_YEAR =
   `*[${POST} && publishedAt >= $start && publishedAt < $end] | order(publishedAt asc) { _id, "slug": slug.current, "updatedAt": _updatedAt }`;
-export const SANITY_UNDATED = `*[${POST} && !defined(publishedAt)] { "slug": slug.current, "updatedAt": _updatedAt }`;
 export const SANITY_NEWS =
   `*[${POST} && publishedAt >= $since && publishedAt <= $now] | order(publishedAt desc) [0...${NEWS_MAX}] { "slug": slug.current, title, publishedAt }`;

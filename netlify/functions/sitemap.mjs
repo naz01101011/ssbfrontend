@@ -7,7 +7,7 @@
 // a crawler then tries again later instead of reading URLs as gone.
 import * as db from './lib/archive-db.mjs';
 import {
-  SANITY_NEWS, SANITY_UNDATED, SANITY_YEAR, NEWS_HOURS, newsSitemap, pagesEntries, routeSitemap, sanityQuery, sitemapIndex,
+  SANITY_NEWS, SANITY_YEAR, NEWS_HOURS, newsSitemap, pagesEntries, routeSitemap, sanityQuery, sitemapIndex,
   urlset, yearEntries, yearRange,
 } from './lib/sitemap.mjs';
 import { today } from '../../src/archiveDates.mjs';
@@ -46,7 +46,7 @@ export default async (request) => {
       body = sitemapIndex(now);
       ttl = TTL.index;
     } else if (route.kind === 'pages') {
-      body = urlset(pagesEntries(await sanityQuery(SANITY_UNDATED), now));
+      body = urlset(pagesEntries(now));
       ttl = TTL.pages;
     } else if (route.kind === 'news') {
       const since = new Date(now.getTime() - NEWS_HOURS * 60 * MIN * 1000);

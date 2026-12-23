@@ -11,7 +11,7 @@ import CookieConsent from "react-cookie-consent";
 import ConsentContext from "./context/ConsentContext";
 import { hasTrackingConsent, initAnalytics, loadTracking } from "./consent";
 import { removeEdgeMeta, removeEdgeStructuredData } from "./edgeMeta";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useHistory, useLocation } from "react-router-dom";
 
 // Visitors mostly land on the home page or an article; those are in the main
 // bundle. The other pages (and what only they use, like the calendar) load
@@ -22,6 +22,8 @@ const Privacy = lazy(() => import("./pages/Privacy"));
 const Cookies = lazy(() => import("./pages/Cookies"));
 const Search = lazy(() => import("./pages/Search"));
 const Arhiva = lazy(() => import("./pages/Arhiva"));
+const NewsroomPage = lazy(() => import("./pages/NewsroomPage"));
+const Echipa = lazy(() => import("./pages/Echipa"));
 
 // The edge function puts a page's own tags into the HTML so crawlers see them.
 // Once the app has rendered its own, those must go, otherwise the page would
@@ -29,6 +31,19 @@ const Arhiva = lazy(() => import("./pages/Arhiva"));
 // loaded (see Article.jsx); every other page's tags are in place from the first
 // render. Navigating anywhere within the app always clears them.
 const ARTICLE_PATH = /^\/stiri\/[^/]+/;
+
+// Following a link opens the new page at its top. (The app changes pages
+// without a page load, so the browser would otherwise keep the scroll
+// position.) Back/forward are left to the browser, which restores where the
+// reader was.
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  const history = useHistory();
+  useEffect(() => {
+    if (history.action !== "POP") window.scrollTo(0, 0);
+  }, [pathname, history]);
+  return null;
+};
 
 const EdgeMetaCleanup = () => {
   const { pathname } = useLocation();
@@ -73,6 +88,7 @@ function App() {
     <AdsContext.Provider value={ads}>
       <ConsentContext.Provider value={consent}>
       <Router>
+        <ScrollToTop />
         <EdgeMetaCleanup />
         <AppHeader />
         {/* while a page's code loads: an empty <main>, which keeps the
@@ -84,6 +100,8 @@ function App() {
           <Route exact path="/confidentialitate" component={Privacy} />
           <Route exact path="/cookies" component={Cookies} />
           <Route exact path="/search" component={Search} />
+          <Route exact path={["/despre-noi", "/politica-editoriala"]} component={NewsroomPage} />
+          <Route exact path="/echipa" component={Echipa} />
           <Route exact path="/stiri/:article_slug" component={Article} />
           <Route exact path="/stiri" component={Stiri} />
           <Route exact path={["/arhiva", "/arhiva/:y/:m", "/arhiva/:y/:m/:d"]} component={Arhiva} />

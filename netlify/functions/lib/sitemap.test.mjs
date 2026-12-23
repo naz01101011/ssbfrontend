@@ -62,13 +62,14 @@ test('urlset: escaped, lastmod only when known, valid when empty', () => {
   assert.equal(urlset([]), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n');
 });
 
-test('pagesEntries: fixed pages, archive, every month, undated posts', () => {
-  const e = pagesEntries([{ slug: 'despre', updatedAt: '2024-05-01T00:00:00Z' }, { slug: null }], NOW);
-  const locs = e.map((x) => x.loc.replace('https://www.stiridesibiu.ro', ''));
-  assert.deepEqual(locs.slice(0, 6), ['/', '/stiri', '/contact', '/cookies', '/confidentialitate', '/arhiva']);
+test('pagesEntries: fixed and newsroom pages, archive, every month; no /stiri/ copies of pages', () => {
+  const locs = pagesEntries(NOW).map((x) => x.loc.replace('https://www.stiridesibiu.ro', ''));
+  assert.deepEqual(locs.slice(0, 9), [
+    '/', '/stiri', '/contact', '/cookies', '/confidentialitate', '/despre-noi', '/echipa', '/politica-editoriala', '/arhiva',
+  ]);
   assert.ok(locs.includes('/arhiva/2014/01') && locs.includes('/arhiva/2026/12') && !locs.includes('/arhiva/2027/01'));
   assert.equal(locs.filter((l) => l.startsWith('/arhiva/')).length, 13 * 12);
-  assert.deepEqual(e.at(-1), { loc: 'https://www.stiridesibiu.ro/stiri/despre', lastmod: '2024-05-01T00:00:00Z' });
+  assert.ok(!locs.some((l) => l.startsWith('/stiri/')));
 });
 
 test('yearEntries: Sanity wins on _id or slug, each slug once, slugs encoded', () => {

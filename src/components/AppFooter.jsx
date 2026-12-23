@@ -60,6 +60,21 @@ const AppFooter = () => {
                 </Link>
               </li>
               <li>
+                <Link className="grey-text text-darken-2" to="/despre-noi">
+                  Despre noi
+                </Link>
+              </li>
+              <li>
+                <Link className="grey-text text-darken-2" to="/echipa">
+                  Echipa
+                </Link>
+              </li>
+              <li>
+                <Link className="grey-text text-darken-2" to="/politica-editoriala">
+                  Politica editorială
+                </Link>
+              </li>
+              <li>
                 <a className='grey-text text-darken-2' href='https://rss.stiridesibiu.ro' target={'_blank'} rel='noopener noreferrer'>RSS</a>
               </li>
             </ul>

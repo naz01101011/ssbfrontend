@@ -3,6 +3,11 @@
 # Static files (/static/*, /sitemap.xml, images, …) are served before these rules;
 # the archive API (/api/archive/*) is a function and is not affected.
 # Keep in sync with the <Route>s in src/App.jsx.
+# Undated Sanity posts that are pages (src/newsroom.mjs PAGE_SLUGS): one URL each
+/stiri/politica-de-cookies              /cookies               301
+/stiri/politica-de-confidentialitate    /confidentialitate     301
+/stiri/despre-noi                       /despre-noi            301
+/stiri/politica-editoriala              /politica-editoriala   301
 /stiri               /index.html   200
 /stiri/*             /index.html   200
 /arhiva              /index.html   200
@@ -11,5 +16,8 @@
 /cookies             /index.html   200
 /confidentialitate   /index.html   200
 /search              /index.html   200
+/despre-noi          /index.html   200
+/echipa              /index.html   200
+/politica-editoriala /index.html   200
 /sitemap             https://sitemap.stiridesibiu.ro/sitemap   301
 /*                   /index.html   404

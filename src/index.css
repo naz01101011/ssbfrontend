@@ -418,3 +418,23 @@ textarea:focus {
   height: auto;
   border: 0;
 }
+
+/* The team page (src/pages/Echipa.jsx) */
+.team-member {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--surface);
+}
+.team-member img {
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.team-member h2 {
+  margin-top: 0;
+}
+.team-role {
+  color: var(--accent-main);
+  margin: 0 0 .5rem 0;
+}
