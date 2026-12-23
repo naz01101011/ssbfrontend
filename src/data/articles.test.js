@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
-import { mergeLists } from './articles';
+import { mergeLists, searchArticles, searchWords } from './articles';
+import Client from '../components/Client';
 
 vi.mock('../components/Client', () => ({ default: { fetch: vi.fn() } }));
 
@@ -19,4 +20,24 @@ test('mergeLists: newest first, archive fills in, same article listed once', () 
 
 test('mergeLists: archive missing (null) leaves the Sanity list', () => {
   expect(mergeLists([s('a', 'unu', '2024-01-02T10:00:00Z')], null).map((p) => p.slug)).toEqual(['unu']);
+});
+
+test('searchWords: words of the term, lower case, no repeats, at most 8', () => {
+  expect(searchWords('  Telecabina   Bâlea telecabina ')).toEqual(['telecabina', 'bâlea']);
+  expect(searchWords('cod - galben !')).toEqual(['cod', 'galben']);
+  expect(searchWords('a b c d e f g h i j')).toHaveLength(8);
+});
+
+// (the archive side is tested in netlify/functions/lib/archive-db.test.mjs)
+test('searchArticles: Sanity gets one pattern per word, all required', async () => {
+  Client.fetch.mockResolvedValueOnce([]);
+  await searchArticles(' Telecabina Bâlea ');
+  expect(Client.fetch.mock.lastCall[1]).toEqual({ patterns: ['*telecabina*', '*bâlea*'] });
+  expect(Client.fetch.mock.lastCall[0]).toContain('title match $patterns');
+});
+
+test('searchArticles: nothing to search for', async () => {
+  Client.fetch.mockClear();
+  expect(await searchArticles(' - ')).toEqual([]);
+  expect(Client.fetch).not.toHaveBeenCalled();
 });
