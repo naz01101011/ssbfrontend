@@ -73,13 +73,21 @@ export const getArticlesBetween = async (start, end) => {
 
 export const SEARCH_LIMIT = 20;
 
+// The search term's words: split on spaces, only ones with a letter or digit,
+// no repeats, at most 8 (same rule as the archive API, netlify/functions/lib/archive-db.mjs)
+export const searchWords = (term) =>
+  [...new Set(String(term || '').toLowerCase().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)))].slice(0, 8);
+
+// Titles containing every word of the term, in any order. Sanity's `match` with
+// a list needs all of its patterns; it ignores case but not diacritics.
 export const searchArticles = async (term) => {
   const t = term.trim();
-  if (!t) return [];
+  const words = searchWords(t);
+  if (!words.length) return [];
   const [sanity, archive] = await Promise.all([
     Client.fetch(
-      `*[_type == "post" && defined(publishedAt) && title match $pattern] | order(publishedAt desc) ${LIST_FIELDS}[0...${SEARCH_LIMIT}]`,
-      { pattern: '*' + t + '*' }
+      `*[_type == "post" && defined(publishedAt) && title match $patterns] | order(publishedAt desc) ${LIST_FIELDS}[0...${SEARCH_LIMIT}]`,
+      { patterns: words.map((w) => '*' + w + '*') }
     ).catch(() => []),
     archiveFetch('search?' + new URLSearchParams({ q: t })),
   ]);

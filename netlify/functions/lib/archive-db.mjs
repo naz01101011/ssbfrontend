@@ -91,15 +91,30 @@ export const articlesBetween = async (start, end) => {
   return rows.map(listItem);
 };
 
-// Title contains the term, ignoring case and diacritics (the title column's
-// collation), newest first - like the app's Sanity search.
+// The search term's words: split on spaces, only ones with a letter or digit,
+// no repeats, at most 8 (same rule as the app's Sanity search).
+export const searchWords = (term) =>
+  [...new Set(String(term || '').toLowerCase().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)))].slice(0, 8);
+
+// WHERE clause and values: the title contains every word, anywhere, in any order
+export const titleSearch = (term) => {
+  const words = searchWords(term);
+  return {
+    where: words.map(() => 'a.title LIKE ?').join(' AND '),
+    params: words.map((w) => '%' + w.replace(/[\\%_]/g, (c) => '\\' + c) + '%'),
+  };
+};
+
+// Title contains every word of the term, ignoring case and diacritics (the title
+// column's collation), newest first - like the app's Sanity search.
 export const searchTitles = async (term, limit = 20) => {
-  const like = '%' + term.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+  const { where, params } = titleSearch(term);
+  if (!params.length) return [];
   const rows = await query(
     `SELECT ${LIST_COLUMNS} FROM articles a
-      WHERE a.title LIKE ?
+      WHERE ${where}
       ORDER BY a.published_at DESC LIMIT ?`,
-    [like, limit]
+    [...params, limit]
   );
   return rows.map(listItem);
 };

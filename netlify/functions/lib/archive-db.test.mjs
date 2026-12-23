@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { sslOptions } from './archive-db.mjs';
+import { sslOptions, searchWords, titleSearch } from './archive-db.mjs';
 
 const PEM = '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\nAbCd==\n-----END CERTIFICATE-----';
 
@@ -35,5 +35,25 @@ describe('sslOptions', () => {
 
   it('rejects a value that is not a certificate', () => {
     assert.throws(() => sslOptions({ ARCHIVE_DB_SSL: 'true', ARCHIVE_DB_SSL_CA: 'bm90IGEgY2VydA==' }), /not a PEM/);
+  });
+});
+
+describe('title search', () => {
+  it('splits the term into words, lower case, no repeats, at most 8', () => {
+    assert.deepEqual(searchWords('  Telecabina   Bâlea telecabina '), ['telecabina', 'bâlea']);
+    assert.deepEqual(searchWords('a b c d e f g h i j'), ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+    assert.deepEqual(searchWords('cod - galben !'), ['cod', 'galben']);
+    assert.deepEqual(searchWords(''), []);
+  });
+
+  it('needs every word, anywhere in the title', () => {
+    assert.deepEqual(titleSearch('telecabina balea'), {
+      where: 'a.title LIKE ? AND a.title LIKE ?',
+      params: ['%telecabina%', '%balea%'],
+    });
+  });
+
+  it('escapes LIKE wildcards inside a word', () => {
+    assert.deepEqual(titleSearch('100% a_b').params, ['%100\\%%', '%a\\_b%']);
   });
 });
