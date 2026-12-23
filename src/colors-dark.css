@@ -80,9 +80,16 @@ html[data-theme="dark"] .react-calendar__month-view__days__day--neighboringMonth
 html[data-theme="dark"] .react-calendar__tile:enabled:hover,
 html[data-theme="dark"] .react-calendar__tile:enabled:focus,
 html[data-theme="dark"] .react-calendar__navigation button:enabled:hover,
-html[data-theme="dark"] .react-calendar__navigation button:enabled:focus,
-html[data-theme="dark"] .react-calendar__navigation button:disabled {
+html[data-theme="dark"] .react-calendar__navigation button:enabled:focus {
   background: var(--surface-3) !important;
+}
+/* Days that can't be picked (after today) and the arrows past today: dimmed on
+   the dark surface, not react-calendar's light grey (#f0f0f0) */
+html[data-theme="dark"] .react-calendar__tile:disabled,
+html[data-theme="dark"] .react-calendar__navigation button:disabled {
+  background: transparent !important;
+  color: var(--text-muted) !important;
+  opacity: 0.45;
 }
 
 /* Photos slightly dimmed so they don't glare against the dark page */
