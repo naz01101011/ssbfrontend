@@ -5,6 +5,9 @@
 // Connection settings come from the environment:
 //   ARCHIVE_DB_HOST, ARCHIVE_DB_PORT (3306), ARCHIVE_DB_USER, ARCHIVE_DB_PASSWORD,
 //   ARCHIVE_DB_NAME, ARCHIVE_DB_SSL ("true" -> TLS with certificate check),
+//   ARCHIVE_DB_SSL_CA (optional: the CA certificate the server's certificate is
+//     checked against instead of the public CAs; PEM text, PEM with literal "\n",
+//     or the PEM base64-encoded on one line),
 //   ARCHIVE_DB_SOCKET (local development: unix socket instead of host/port)
 import mysql from 'mysql2/promise';
 
@@ -12,6 +15,19 @@ let pool = null;
 
 export const isConfigured = (env = process.env) =>
   Boolean(env.ARCHIVE_DB_NAME && (env.ARCHIVE_DB_HOST || env.ARCHIVE_DB_SOCKET));
+
+// TLS options for mysql2: the certificate is always checked (host name included);
+// with ARCHIVE_DB_SSL_CA, against that CA only (the archive DB uses a private CA)
+export const sslOptions = (env = process.env) => {
+  if (env.ARCHIVE_DB_SSL !== 'true') return undefined;
+  const raw = (env.ARCHIVE_DB_SSL_CA || '').trim();
+  if (!raw) return { rejectUnauthorized: true };
+  const pem = raw.includes('-----BEGIN')
+    ? raw.replace(/\\n/g, '\n')
+    : Buffer.from(raw.replace(/\s+/g, ''), 'base64').toString('utf8');
+  if (!pem.includes('-----BEGIN CERTIFICATE-----')) throw new Error('ARCHIVE_DB_SSL_CA is not a PEM certificate');
+  return { rejectUnauthorized: true, ca: pem };
+};
 
 const getPool = () => {
   if (pool) return pool;
@@ -23,7 +39,7 @@ const getPool = () => {
     user: env.ARCHIVE_DB_USER,
     password: env.ARCHIVE_DB_PASSWORD,
     database: env.ARCHIVE_DB_NAME,
-    ssl: env.ARCHIVE_DB_SSL === 'true' ? { rejectUnauthorized: true } : undefined,
+    ssl: sslOptions(env),
     charset: 'utf8mb4',
     dateStrings: true, // times are stored in UTC; keep them as text, add the Z ourselves
     connectionLimit: 2, // serverless: few connections per instance
